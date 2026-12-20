@@ -1,7 +1,9 @@
 package com.mantz_it.rfanalyzer.ui
 
+import android.util.Log
 import com.mantz_it.libhydrasdr.HydraSdrDeviceInfo
 import com.mantz_it.rfanalyzer.database.AppStateRepository
+import com.mantz_it.rfanalyzer.scan.Scanner
 import com.mantz_it.rfanalyzer.database.Station
 import com.mantz_it.rfanalyzer.database.StationOverlay
 import com.mantz_it.rfanalyzer.database.TemporaryParameters
@@ -297,6 +299,9 @@ class Tuner(
     }
 
     private fun apply(target: TuneTarget, mode: DemodulationMode, width: Int, plan: TuningPlan, then: () -> Unit) {
+        Scanner.stop(restoreRadio = false)
+        // what is listened to, for whoever reads the log later
+        Log.i("Tuner", "tune: \"${target.label}\" at ${target.frequency} Hz, $mode, width $width Hz, radio at ${plan.sourceFrequency} Hz")
         asr.sourceSampleRate.set(plan.sampleRate)
         asr.sourceFrequency.set(plan.sourceFrequency)
         asr.demodulationMode.set(mode) // before channelWidth, which is stored per mode

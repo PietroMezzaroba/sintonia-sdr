@@ -18,6 +18,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SettingsInputAntenna
 import androidx.compose.material.icons.filled.SsidChart
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -50,7 +52,9 @@ import com.mantz_it.rfanalyzer.digiext.ui.DigitalTabComposable
 
 enum class AnalyzerTabs(val displayName: String, val icon: ImageVector) {
     SOURCE("Source", Icons.Filled.SettingsInputAntenna),
+    SCAN("Cerca", Icons.Filled.Radar),
     DEMODULATION("Demodulation", Icons.Filled.GraphicEq),
+    DECODER("Decoder", Icons.Filled.Translate),
     // The Digital tab (with its Overview/Raw/Map subtabs, DigitalTab.kt's PacketsView)
     PACKETS("Digital", IconBinaryRain),
     RECORDING("Recording", Icons.Filled.FiberManualRecord),
@@ -391,6 +395,10 @@ fun AnalyzerTabsComposable(
                         )
                     }
                 }
+            AnalyzerTabs.SCAN
+                -> ScanTabComposable(onStart = mainViewModel::startScan, onListen = mainViewModel::listenTo, onDecode = mainViewModel::decodeHit)
+            AnalyzerTabs.DECODER
+                -> DecoderTabComposable(onStart = mainViewModel::startDecoder)
             AnalyzerTabs.RECORDING
                 -> RecordingTabComposable(
                     analyzerRunning = analyzerRunning,

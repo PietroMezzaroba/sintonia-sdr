@@ -1,5 +1,12 @@
 package com.mantz_it.rfanalyzer.ui
 
+import com.mantz_it.rfanalyzer.decoders.DecoderMode
+import com.mantz_it.rfanalyzer.decoders.DecoderPreset
+import com.mantz_it.rfanalyzer.decoders.Decoders
+import com.mantz_it.rfanalyzer.analyzer.AnalyzerService
+import com.mantz_it.rfanalyzer.scan.Hit
+import com.mantz_it.rfanalyzer.scan.ScanBand
+import com.mantz_it.rfanalyzer.scan.Scanner
 import com.mantz_it.rfanalyzer.LogcatLogger
 import com.mantz_it.rfanalyzer.source.RecordingFileName
 import com.mantz_it.rfanalyzer.source.FileIQSource
@@ -592,6 +599,55 @@ class MainViewModel @Inject constructor(
             null -> sendActionToUi(UiAction.StartAnalyzerIfUsbSdrAttached)
             false -> Unit
         }
+    }
+
+    /** Tunes to where [preset] is heard, starts the radio if it can and decodes it. */
+    fun startDecoder(mode: DecoderMode, preset: DecoderPreset) {
+        val stay = preset.frequency == 0L // wherever the radio is, if that makes sense
+        tuner.tune(TuneTarget(
+            label = mode.title,
+            mode = preset.listen ?: mode.listen,
+            frequency = if (stay) 98_000_000L else preset.frequency,
+            channelWidth = if (preset.listen == DemodulationMode.NFM) 12_500 else mode.width,
+            keepChannelInside = if (stay) 87_500_000L..108_000_000L else null,
+            viewportSpan = mode.viewportSpan,
+        )) {
+            Decoders.start(mode, preset, appStateRepository.channelFrequency.value)
+            startAnalyzerAfterTuneTo()
+        }
+    }
+
+    fun startScan(band: ScanBand) {
+        if (appStateRepository.anyRecordingRunning.value) {
+            showSnackbar(SnackbarEvent(message = "Ferma prima la registrazione"))
+            return
+        }
+        Decoders.close()
+        Scanner.start(band, appStateRepository, gain = { AnalyzerService.instance?.scanGain() }, startRadio = ::startAnalyzerAfterTuneTo)
+    }
+
+    /** Tunes to a signal the search found, with the gain it was found with. */
+    fun listenTo(hit: Hit, then: () -> Unit = {}) {
+        val id = hit.identity
+        Log.i(TAG, "listen to a found signal: ${hit.title} | ${hit.detail}, ${id.frequency} Hz, ${hit.bandwidth} Hz wide, " +
+            "${"%.0f".format(hit.bestSnr)} dB, heard ${hit.seen} of ${hit.looks} times, gain ${hit.gain / 10f} dB")
+        tuner.tune(TuneTarget(label = id.title, mode = id.listen, frequency = id.frequency, channelWidth = id.width,
+            viewportSpan = if (id.listen == DemodulationMode.WFM) 1_000_000 else maxOf(100_000L, 4L * hit.bandwidth))) {
+            val gain = appStateRepository.rtlsdrGainSteps.value.indexOf(hit.gain)
+            if (gain > 0) {
+                appStateRepository.rtlsdrGainIndex.set(gain)
+                appStateRepository.rtlsdrManualGainEnabled.set(true)
+            }
+            AnalyzerService.instance?.scanGain()?.restore()
+            startAnalyzerAfterTuneTo()
+            then()
+        }
+    }
+
+    fun decodeHit(hit: Hit) {
+        val (mode, preset) = hit.identity.decoder ?: return
+        Log.i(TAG, "decode a found signal with ${mode.name}")
+        listenTo(hit) { startDecoder(mode, preset) }
     }
 
     /** Starts the analyzer like its Start button, if it isn't running - see startAnalyzerAfterTuneTo. */

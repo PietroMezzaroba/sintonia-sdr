@@ -156,7 +156,7 @@ class AppStateRepository @Inject constructor(
     val appBuildType = MutableState("-")
 
     // Source Tab
-    val sourceType = Setting("sourceType", SourceType.HACKRF, scope, dataStore)
+    val sourceType = Setting("sourceType", SourceType.RTLSDR, scope, dataStore)
     val sourceName = MutableState("")
     val sourceMinimumFrequency = MutableState(0L)
     val sourceMaximumFrequency = MutableState(20000000000L)
@@ -243,7 +243,7 @@ class AppStateRepository @Inject constructor(
     val kiwiSdrPublicListCacheTimestamp = Setting("kiwiSdrPublicListCacheTimestamp", 0L, scope, dataStore)
     val filesourceUri = MutableState("")
     val filesourceFilename = MutableState("")
-    val filesourceFileFormat = Setting("filesourceFileFormat", FilesourceFileFormat.HACKRF, scope, dataStore)
+    val filesourceFileFormat = Setting("filesourceFileFormat", FilesourceFileFormat.RTLSDR, scope, dataStore)
     val filesourceTimestamp = MutableState(0L)
     val filesourceRepeatEnabled = Setting("filesourceRepeatEnabled", false, scope, dataStore)
 
@@ -382,7 +382,7 @@ class AppStateRepository @Inject constructor(
     val screenOrientation = Setting("screenOrientation", ScreenOrientation.AUTO, scope, dataStore)
     val fontSize = Setting("fontSize", FontSize.NORMAL, scope, dataStore)
     val showDebugInformation = Setting("showDebugInformation", false, scope, dataStore)
-    val loggingEnabled = Setting("loggingEnabled", false, scope, dataStore)
+    val loggingEnabled = Setting("loggingEnabled", true, scope, dataStore)
     val colorTheme = Setting("colorTheme", ColorTheme.RFANALYZER_DARK, scope, dataStore)
     val controlDrawerSide = Setting("controlDrawerSide", ControlDrawerSide.RIGHT, scope, dataStore)
     val longPressHelpEnabled = Setting("longPressHelpEnabled", true, scope, dataStore)

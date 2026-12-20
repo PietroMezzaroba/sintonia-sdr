@@ -2187,7 +2187,7 @@ class AnalyzerSurface(context: Context,
             var c: Canvas? = null
             val bitmap: Bitmap = BitmapFactory.decodeResource(resources, R.drawable.rfanalyzer2)
             var text = if(BuildConfig.IS_FOSS) {
-                "FOSS VERSION"
+                "DA RF ANALYZER"
             } else {
                 when (license.value) {
                     License.FULL -> "FULL VERSION"
@@ -2215,7 +2215,7 @@ class AnalyzerSurface(context: Context,
                     c.drawBitmap(bitmap, srcRect, dstRect, paint)
                     textPaint.getTextBounds(text, 0, text.length, bounds)
                     c.drawText(text, width/2f - bounds.width()/2, height/8f + 512 + bounds.height() + 20, textPaint)
-                    text = "RF ANALYZER"
+                    text = "SINTONIA SDR"
                     textPaint.getTextBounds(text, 0, text.length, bounds)
                     c.drawText(text, width/2f - bounds.width()/2, height/8f - bounds.height() - 20, textPaint)
                 } else Log.d(LOGTAG, "drawWatermark: Canvas is null.")

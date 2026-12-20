@@ -15,11 +15,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.mantz_it.rfanalyzer"
+        applicationId = "com.pietro.sintonia"
         minSdk = 28
         targetSdk = 37
-        versionCode = 20303   // major·10000 + minor·100 + number of the upload (2.3beta1 = 20301, 2.3 = 20302, 2.3.1 = 20303)
-        versionName = "2.3.1"
+        versionCode = 2
+        // Based on RF Analyzer 2.3.1, versionCode 20303   // major·10000 + minor·100 + number of the upload (2.3beta1 = 20301, 2.3 = 20302, 2.3.1 = 20303)
+        versionName = "0.2"
+        ndk { abiFilters += "arm64-v8a" } // the decoders are built for 64 bit ARM only
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -38,11 +40,10 @@ android {
         }
         create("foss") {
             dimension = "distribution"
-            versionNameSuffix = "-foss"
             buildConfigField("boolean", "IS_FOSS", "true")
             buildConfigField("boolean", "DIGITAL_LAUNCHED", "false") // never shown in this build anyway
             resValue("string", "flavor_name", "FOSS")
-            resValue("string", "app_name", "RF Analyzer (FOSS)")
+            resValue("string", "app_name", "Sintonia SDR")
         }
     }
 
@@ -98,7 +99,7 @@ tasks.register<Exec>("generateDocs") {
     description = "Builds the MkDocs static website"
     group = "documentation"
     workingDir = file("$projectDir/../")
-    commandLine("mkdocs", "build", "--clean", "--no-directory-urls", "--site-dir", "build_site")
+    commandLine("uvx", "--from", "mkdocs-material", "mkdocs", "build", "--clean", "--no-directory-urls", "--site-dir", "build_site")
 }
 tasks.register<Copy>("copyDocsToAssets") {
     dependsOn("generateDocs")
@@ -109,6 +110,32 @@ tasks.register<Copy>("copyDocsToAssets") {
 }
 tasks.named("preBuild") {
     dependsOn("copyDocsToAssets")
+}
+
+// The decoders (Rust, /decoders) as a native library: needs cargo and its aarch64-linux-android target.
+val decodersDir = file("$projectDir/../decoders")
+val decodersOut = layout.buildDirectory.dir("decoders/jniLibs").get().asFile
+tasks.register<Exec>("buildDecoders") {
+    description = "Compiles the signal decoders"
+    group = "build"
+    val ndk = "${androidComponents.sdkComponents.sdkDirectory.get().asFile}/ndk/28.2.13676358/toolchains/llvm/prebuilt/" +
+        (if (System.getProperty("os.name").startsWith("Mac")) "darwin-x86_64" else "linux-x86_64") + "/bin"
+    val target = "$decodersDir/target"
+    inputs.dir("$decodersDir/src")
+    inputs.dir("$decodersDir/vendor")
+    inputs.files("$decodersDir/Cargo.toml", "$decodersDir/Cargo.lock")
+    outputs.dir(decodersOut)
+    workingDir = decodersDir
+    environment("CARGO_TARGET_DIR", target)
+    environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", "$ndk/aarch64-linux-android28-clang")
+    environment("CC_aarch64_linux_android", "$ndk/aarch64-linux-android28-clang")
+    environment("AR_aarch64_linux_android", "$ndk/llvm-ar")
+    commandLine("sh", "-c", "PATH=\"\$HOME/.cargo/bin:\$PATH\" cargo build --release --locked --lib --target aarch64-linux-android && " +
+        "mkdir -p '$decodersOut/arm64-v8a' && cp target/aarch64-linux-android/release/libsintonia_decoders.so '$decodersOut/arm64-v8a/'")
+}
+android.sourceSets.getByName("main").jniLibs.directories.add(decodersOut.path)
+tasks.named("preBuild") {
+    dependsOn("buildDecoders")
 }
 
 dependencies {

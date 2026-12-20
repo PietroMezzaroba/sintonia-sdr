@@ -1,0 +1,68 @@
+[package]
+name = "sintonia-decoders"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Digital decoders from no-sdr, as a library for Android"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "sintonia_decoders"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = { version = "0.21", default-features = false }
+hex = "0.4"
+anyhow = "1"
+flate2 = { version = "1", features = ["zlib-rs"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+num-complex = "0.4"
+parking_lot = "0.12"
+rustfft = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+rayon = { version = "1" }
+mfsk-core = { version = "0.14.0", default-features = false, features = ["std", "ft8", "ft4", "fst4", "q65", "jt65", "jt9", "wspr", "msk144", "parallel", "fft-rustfft"] }
+sdroxide-types = { git = "https://github.com/dividebysandwich/sdroxide", rev = "6f0994e72850a15d2a7440d1fde742934a38aea0" }
+sdroxide-adsb = { git = "https://github.com/dividebysandwich/sdroxide", rev = "6f0994e72850a15d2a7440d1fde742934a38aea0" }
+sdroxide-ais = { git = "https://github.com/dividebysandwich/sdroxide", rev = "6f0994e72850a15d2a7440d1fde742934a38aea0" }
+sdroxide-vdl2 = { git = "https://github.com/dividebysandwich/sdroxide", rev = "6f0994e72850a15d2a7440d1fde742934a38aea0" }
+sdroxide-hfdl = { git = "https://github.com/dividebysandwich/sdroxide", rev = "6f0994e72850a15d2a7440d1fde742934a38aea0" }
+sdroxide-aprs = { git = "https://github.com/dividebysandwich/sdroxide", rev = "6f0994e72850a15d2a7440d1fde742934a38aea0" }
+sdroxide-ax25 = { git = "https://github.com/dividebysandwich/sdroxide", rev = "6f0994e72850a15d2a7440d1fde742934a38aea0" }
+
+[features]
+default = ["adsb", "ais", "vdl2", "hfdl", "aprs", "navtex", "ism", "packet", "wefax", "sstv", "hell", "text", "meteor", "wspr", "pi4", "js8", "time"]
+adsb = []
+ais = []
+vdl2 = []
+hfdl = []
+aprs = []
+navtex = []
+ism = []
+packet = []
+wefax = []
+sstv = []
+hell = []
+text = []
+meteor = []
+wspr = []
+pi4 = []
+js8 = []
+time = []
+
+[dev-dependencies]
+approx = "0.5"
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[profile.test]
+opt-level = 3
+
+[patch."https://github.com/dividebysandwich/sdroxide"]
+sdroxide-dsp = { path = "vendor/sdroxide-dsp" }

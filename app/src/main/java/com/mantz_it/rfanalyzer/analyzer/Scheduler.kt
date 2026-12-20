@@ -32,6 +32,8 @@ class Scheduler(
     private val onUnexpectedStop: () -> Unit,
     /** The squelch's decision, made from the FFT (Squelch.kt). */
     private val squelch: SquelchGate,
+    /** Gets every packet as it came from the source (Decoders.kt). */
+    private val onRawPacket: (packet: ByteArray, validByteCount: Int) -> Unit = { _, _ -> },
 ) : Thread() {
 
     companion object {
@@ -253,6 +255,8 @@ class Scheduler(
             val startTimestamp = System.nanoTime()
             val validByteCount = source.getValidByteCount(packet)
             val nsPerPacket = (validByteCount / source.bytesPerSample) * 1_000_000_000f / source.sampleRate
+
+            onRawPacket(packet, validByteCount)
 
             val squelchOpen = squelch.open
             val recordingFollowsSquelch = bufferedOutputStream != null && onlyWhenSquelchIsSatisfied

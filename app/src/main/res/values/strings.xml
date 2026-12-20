@@ -2,7 +2,14 @@
 <resources>
     <string name="app_name">RF Analyzer</string>
     <string name="about_screen_html"><![CDATA[
-Copyright &#169; 2014-2026 Dennis Mantz<br /><br />
+<h1>Sintonia SDR</h1>
+This is a modified version of RF Analyzer 2.3.1 (changed in December 2026: the
+Decoder tab and its decoders were added). It is not made or supported by the
+author of RF Analyzer. The decoders come from
+<a href=https://github.com/gbozo/no-sdr>no-sdr</a> (GPL version 3 or later) and
+the libraries it uses. The combined app is under the GPL version 3.<br /><br />
+
+Copyright &#169; 2014-2026 Dennis Mantz (RF Analyzer)<br /><br />
 
 <h1>About the App</h1>
 RF Analyzer is an open source spectrum analyzer that lets you use your

@@ -8,6 +8,9 @@ import com.mantz_it.rfanalyzer.analyzer.AnalyzerService
 import com.mantz_it.rfanalyzer.analyzer.FftProcessor
 import com.mantz_it.rfanalyzer.analyzer.OverloadMonitor
 import com.mantz_it.rfanalyzer.database.AppStateRepository
+import com.mantz_it.rfanalyzer.decoders.DecoderMode
+import com.mantz_it.rfanalyzer.decoders.Decoders
+import com.mantz_it.rfanalyzer.scan.Scanner
 import com.mantz_it.rfanalyzer.database.GlobalPerformanceData
 
 /**
@@ -20,7 +23,8 @@ import com.mantz_it.rfanalyzer.database.GlobalPerformanceData
  *       --es set "fftSize=32768,manualFftSizeEnabled=true" --es get "sourceSampleRate" \
  *       --es cmd start|stop|overload|crash|recordStart|recordStop|basebandStart|basebandStop|exportLog \
  *       --es stats on|off --es probe "97300000,200000" \
- *       --es record "name,ms"
+ *       --es record "name,ms" \
+ *       --es decode "APRS,0,144800000"|state|off --es scan state
  *
  * `cmd overload` reports one missed deadline to the OverloadMonitor, so the overload notice can be
  * looked at without actually overloading the device.
@@ -105,6 +109,27 @@ class DebugControlReceiver : BroadcastReceiver() {
                 onRecordingStopped = { size -> Log.i(TAG, "record done: ${file.absolutePath} $size bytes") },
                 onFileSizeUpdate = { },
             )
+        }
+        // decode=<DecoderMode>,<preset>,<channel Hz>: a decoder on that channel; state: what it received
+        intent.getStringExtra("decode")?.let { arg ->
+            if (arg == "state") {
+                val s = Decoders.state.value
+                Log.i(TAG, "decoder ${s.mode} ${s.status} received=${s.received} dropped=${s.droppedSeconds} note=${s.note} text=${s.text.takeLast(300)}")
+                (s.items + s.messages).take(8).forEach { Log.i(TAG, "decoder entry ${it.title} | ${it.text} | snr=${it.snr} ${it.lat},${it.lon}") }
+                s.pictures.forEach { Log.i(TAG, "decoder picture ${it.title} ${it.bitmap.width}x${it.rows} complete=${it.complete}") }
+            } else if (arg == "off") Decoders.close()
+            else arg.split(",").let { (name, preset, channel) ->
+                val mode = DecoderMode.valueOf(name)
+                asr.channelFrequency.set(channel.toLong())
+                Decoders.start(mode, mode.presets[preset.toInt()], channel.toLong())
+            }
+        }
+        // scan=state: what the search found
+        if (intent.getStringExtra("scan") == "state") Scanner.state.value.let { s ->
+            Log.i(TAG, "scan ${s.band} ${s.status} round=${s.round} ms=${s.roundMs} hits=${s.hits.size}")
+            s.hits.sortedByDescending { it.bestSnr }.take(80).forEach {
+                Log.i(TAG, "scan hit ${it.kind} ${it.identity.frequency} | ${it.identity.title} | ${it.identity.detail} | bw=${it.bandwidth} snr=${it.bestSnr.toInt()} seen=${it.seen}/${it.looks} gain=${it.gain}")
+            }
         }
         when (intent.getStringExtra("stats")) {
             "on" -> startStats(asr)

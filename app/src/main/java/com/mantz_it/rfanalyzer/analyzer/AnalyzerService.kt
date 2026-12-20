@@ -25,6 +25,8 @@ import com.mantz_it.rfanalyzer.source.HackrfSource
 import com.mantz_it.rfanalyzer.source.IQSourceInterface
 import com.mantz_it.rfanalyzer.R
 import com.mantz_it.rfanalyzer.source.RtlsdrSource
+import com.mantz_it.rfanalyzer.decoders.Decoders
+import com.mantz_it.rfanalyzer.scan.Scanner
 import com.mantz_it.rfanalyzer.source.RtltcpSource
 import com.mantz_it.rfanalyzer.source.UsbSdrSource
 import com.mantz_it.rfanalyzer.ui.RECORDINGS_DIRECTORY
@@ -125,6 +127,25 @@ class AnalyzerService : Service() {
         private set
     var scheduler: Scheduler? = null
         private set
+
+    /** Lets the Scanner set the RTL-SDR's gain without touching the settings; null while none is running. */
+    fun scanGain(): Scanner.Gain? {
+        val asr = appStateRepository
+        val s = source?.takeIf { it.isOpen() && asr.analyzerRunning.value } ?: return null
+        fun gain(steps: IntArray, manual: (Boolean) -> Unit, apply: (Int) -> Unit) = object : Scanner.Gain {
+            override val steps = steps
+            override fun set(tenths: Int) { manual(true); apply(tenths) }
+            override fun restore() {
+                manual(asr.rtlsdrManualGainEnabled.value)
+                if (asr.rtlsdrManualGainEnabled.value) asr.rtlsdrGainSteps.value.getOrNull(asr.rtlsdrGainIndex.value)?.let(apply)
+            }
+        }
+        return when (s) {
+            is RtlsdrSource -> gain(s.possibleGainValues, { s.isManualGain = it }, { s.gain = it })
+            is RtltcpSource -> gain(s.possibleGainValues, { s.isManualGain = it }, { s.gain = it })
+            else -> null
+        }
+    }
     var demodulator: Demodulator? = null
         private set
     var fftProcessor: FftProcessor? = null
@@ -337,6 +358,7 @@ class AnalyzerService : Service() {
         MeshCoreChannelRegistry.init(this)
 
         handleAppStateChanges()
+        serviceScope.launch { appStateRepository.channelFrequency.stateFlow.collect { Decoders.onChannelChanged(it) } }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -801,7 +823,14 @@ class AnalyzerService : Service() {
         applyFftFramesPerSecond() // started in the background (USB attach, a dropped-out SDR back)
 
         // Create a new instance of Scheduler
-        scheduler = Scheduler(source!!, fftProcessor!!::putNewFftSamples, ::onSchedulerStoppedUnexpectedly, squelchGate)
+        // The decoders read the RTL-SDR's samples (unsigned 8 bit)
+        val rawSource = source!!
+        val decodable = rawSource is RtlsdrSource || rawSource is RtltcpSource ||
+            rawSource is FileIQSource && appStateRepository.filesourceFileFormat.value == FilesourceFileFormat.RTLSDR
+        scheduler = Scheduler(rawSource, fftProcessor!!::putNewFftSamples, ::onSchedulerStoppedUnexpectedly, squelchGate) { packet, length ->
+            Decoders.feed(packet, length, rawSource.frequency, rawSource.sampleRate, decodable)
+            Scanner.feed(packet, length, rawSource.frequency, rawSource.sampleRate, decodable)
+        }
 
         // Start the demodulator thread:
         demodulator = Demodulator(

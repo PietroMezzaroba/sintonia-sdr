@@ -61,6 +61,9 @@ class RFAnalyzerApplication : Application() {
         // before anything is shown: whether the digital features are shown (DigitalFeatures)
         DigitalFeatures.update(DigitalExtensionConnection.isDigitalExtensionPackageInstalled(this))
         createNotificationChannel()
+        // debug builds keep what the search saw, to improve it on a computer
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+            com.mantz_it.rfanalyzer.scan.Scanner.recorder = com.mantz_it.rfanalyzer.scan.ScanRecorder(java.io.File(filesDir, "scan"))
     }
 
     private fun createNotificationChannel() {

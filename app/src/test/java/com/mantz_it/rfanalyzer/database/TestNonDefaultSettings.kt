@@ -41,7 +41,7 @@ class TestNonDefaultSettings {
                 .forEach { it.awaitInitialized() }
         }
         repository.fftSize.set(32768)
-        repository.sourceType.set(SourceType.RTLSDR)
+        repository.sourceType.set(SourceType.HACKRF) // RTLSDR is this app's default
         repository.rtlsdrGainSteps.set(listOf(0, 9, 14))
         repository.kiwiSdrPassword.set("secret")
         repository.kiwiSdrHost.set("kiwi.example.org")
@@ -53,7 +53,7 @@ class TestNonDefaultSettings {
 
     private fun assertOnlyTheHarmlessOnes(settings: List<String>) {
         assertTrue(settings.toString(), "fftSize=32768" in settings)
-        assertTrue(settings.toString(), "sourceType=RTLSDR" in settings)
+        assertTrue(settings.toString(), "sourceType=HACKRF" in settings)
         assertTrue(settings.toString(), "rtlsdrGainSteps=[0,9,14]" in settings)
         val text = settings.joinToString("\n")
         for (secret in listOf("secret", "kiwi.example.org", "my name", "JN49", "00112233", "49.4", "mapCamera", "kiwiSdrPassword", "location"))
