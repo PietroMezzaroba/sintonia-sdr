@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.EnumMap
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import javax.inject.Singleton
 import com.mantz_it.rfanalyzer.digiext.db.DigitalFilter
@@ -252,12 +253,16 @@ class AppStateRepository @Inject constructor(
     val fftAverageLength = Setting("fftAverageLength", 0, scope, dataStore)
     val fftPeakHold = Setting("fftPeakHold", false, scope, dataStore)
     val maxFrameRate = Setting("maxFrameRate", 60, scope, dataStore)
-    val waterfallColorMap = Setting("waterfallColorMap", FftColorMap.GQRX, scope, dataStore)
+    val waterfallColorMap = Setting("waterfallColorMap", FftColorMap.SINTONIA, scope, dataStore)
     val waterfallFps = Setting("waterfallFps", 30, scope, dataStore)
-    val fftDrawingType = Setting("fftDrawingType", FftDrawingType.LINE, scope, dataStore)
+    val fftDrawingType = Setting("fftDrawingType", FftDrawingType.BAR, scope, dataStore)
     val fftRelativeFrequency = Setting("fftRelativeFrequency", false, scope, dataStore)
-    val fftWaterfallRatio = Setting("fftWaterfallRatio", 0.3f, scope, dataStore)
+    val fftWaterfallRatio = Setting("fftWaterfallRatio", 0.45f, scope, dataStore)
     val fftPaddingRatio = Setting("fftPaddingRatio", 0f, scope, dataStore)
+    /** Where the search stopped and the gains it found (ScanMemory). */
+    val scanMemory = Setting("scanMemory", "", scope, dataStore)
+    /** What the radio was set to before a search, while one runs (Scanner.recover). */
+    val beforeScan = Setting("beforeScan", "", scope, dataStore)
     val manualFftSizeEnabled = Setting("manualFftSizeEnabled", false, scope, dataStore)
 
     // Demodulation Tab
@@ -491,6 +496,8 @@ class AppStateRepository @Inject constructor(
     val analyzerStartPending = MutableState(false) // Indicates if the analyzer is currently getting started
     /** The channel's level per FFT frame (per-bin dB, see Squelch.kt). */
     val averageSignalStrength = MutableState(-999f)
+    /** The same level above the noise floor beside the channel, in dB; NaN before the first frame. */
+    val channelSnr = MutableState(Float.NaN)
     /** The squelch's decision (always true while it is off) and where it opens now (noise floor +
      *  margin, per-bin dB - the FFT's squelch line); set from the FFT thread. */
     val squelchSatisfied = MutableState(true)
@@ -837,7 +844,9 @@ class AppStateRepository @Inject constructor(
     }
 
     open class MutableState<T>(initialValue: T): State<T>(initialValue) {
-        protected val listeners = mutableListOf<(T) -> Unit>()
+        // Set on one thread (the DataStore loading, the FFT) while listeners come and go on another:
+        // each set() goes through the listeners there were when it began.
+        protected val listeners = CopyOnWriteArrayList<(T) -> Unit>()
         fun addOnChangedListener(listener: (T) -> Unit) { listeners.add(listener) }
         fun removeOnChangedListener(listener: (T) -> Unit) { listeners.remove(listener) }
 
@@ -947,7 +956,7 @@ class AppStateRepository @Inject constructor(
                     .firstOrNull()
 
                 if (saved != null) flow.value = saved
-                listeners.toList().forEach { it(value) } // Iterate over a copy to avoid ConcurrentModificationException
+                listeners.forEach { it(value) }
 
                 initializationFinished.complete(Unit) // mark setting as loaded completely and safe to access
 

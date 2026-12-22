@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
  * License: http://www.gnu.org/licenses/gpl.html GPL version 2 or higher
  */
 
-val DEFAULT_MIN_BOX_HEIGHT = 70.dp
+val DEFAULT_MIN_BOX_HEIGHT = 84.dp
 
 val LocalSnackbarHostState = compositionLocalOf<SnackbarHostState> {
     error("SnackbarHostState not provided")

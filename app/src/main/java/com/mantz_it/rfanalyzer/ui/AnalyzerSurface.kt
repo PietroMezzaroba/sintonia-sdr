@@ -3,11 +3,8 @@ package com.mantz_it.rfanalyzer.ui
 import com.mantz_it.rfanalyzer_ipc.digiext.DigitalMode
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -15,6 +12,7 @@ import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -25,6 +23,7 @@ import android.view.ScaleGestureDetector
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewConfiguration
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import com.mantz_it.rfanalyzer.BuildConfig
 import com.mantz_it.rfanalyzer.billing.License
@@ -43,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -112,7 +112,6 @@ data class SubBandLabel(
 )
 
 class AnalyzerSurface(context: Context,
-                      private val sourceName: AppStateRepository.State<String>,
                       private val analyzerRunning: AppStateRepository.State<Boolean>,
                       private val sourceOptimalSampleRates: AppStateRepository.State<List<Long>>,
                       private val sourceFrequency: AppStateRepository.State<Long>,
@@ -149,7 +148,6 @@ class AnalyzerSurface(context: Context,
                       private val viewportVerticalScaleMax: AppStateRepository.State<Float>,
                       private val viewportStartFrequency: AppStateRepository.State<Long>,
                       private val viewportEndFrequency: AppStateRepository.State<Long>,
-                      private val averageSignalStrength: AppStateRepository.State<Float>,
                       private val squelchSatisfied: AppStateRepository.State<Boolean>,
                       private val license: AppStateRepository.State<License>,
                       private val fftProcessorData: FftProcessorData,
@@ -168,10 +166,23 @@ class AnalyzerSurface(context: Context,
         private const val WATERFALL_STRIP_ROWS = 25 // rows per waterfall bitmap strip
         private const val MIN_VIRTUAL_SAMPLERATE = 64L // Smallest virtual sample rate
 
-        const val STROKE_WIDTH_CHANNELWIDTHSELECTOR = 1f
-        const val STROKE_WIDTH_SQUELCH = 3f
-        const val STROKE_WIDTH_CHANNELSELECTOR = 3f
-        const val STROKE_WIDTH_ACTIVE = 6f
+        const val STROKE_WIDTH_CHANNELWIDTHSELECTOR = 3f
+        const val STROKE_WIDTH_SQUELCH = 5f
+        const val STROKE_WIDTH_CHANNELSELECTOR = 4f
+        const val STROKE_WIDTH_ACTIVE = 8f
+
+        // Black, white and greys: colours are left to the signals (RFAnalyzerTheme.kt)
+        private val SQUELCH_OPEN = Good.toArgb()
+        private val SQUELCH_CLOSED = 0xFF8E8E98.toInt()
+        private val CHANNEL_EDGE = 0xFFB9B9C2.toInt()
+        private val GRID_TEXT = 0xFFD6D6DC.toInt()
+        private val RESTING_BAR = 0xFF24242A.toInt()
+        private val RESTING_TEXT = 0xFF85858F.toInt()
+        private val PLOT_COLORS = intArrayOf(0xFF2E2840.toInt(), *STRENGTH_COLORS.map { it.toArgb() }.toIntArray())
+        private val PLOT_LEVELS = floatArrayOf(-0.3f, 0f, 0.2f, 0.4f, 0.6f, 0.8f, 1f).map { (it + 0.3f) / 1.3f }.toFloatArray() // the noise is dim
+        /** How far the highest of many noise bins lies above a low percentile of them. */
+        private const val NOISE_PEAK_DB = 12f
+        private const val BAR_MIN_HEIGHT = 4f // px, so that the noise stays a line of dots
 
         // Quick tune/zoom gesture (long-press on empty space)
         const val QUICK_TUNE_CENTER_DOT_RADIUS_DP = 30f
@@ -210,6 +221,14 @@ class AnalyzerSurface(context: Context,
     private var width = 0 // current width (in pixels) of the SurfaceView
     private var height = 0 // current height (in pixels) of the SurfaceView
     private var doAutoscaleInNextDraw = false // will cause draw() to adjust minDB and maxDB according to the samples
+
+    private val labelTypeface: Typeface = Paint().apply {
+        typeface = resources.getFont(R.font.google_sans_flex)
+        fontVariationSettings = "'wght' 650, 'wdth' 92, 'opsz' 14"
+    }.typeface
+    // The bars of FftDrawingType.BAR: from one to the next, and the gap between them (px)
+    private val barStep = (resources.displayMetrics.density * 2.4f).roundToInt().coerceAtLeast(3)
+    private val barGap = (barStep / 3).coerceAtLeast(1)
 
     // derived (calculated) properties
     private val fftHeight: Int  // Returns the height of the fft plot in px (y coordinate of the bottom line of the fft spectrum)
@@ -267,7 +286,7 @@ class AnalyzerSurface(context: Context,
         viewportFrequency.value, viewportSampleRate.value, viewportVerticalScaleMin.value, viewportVerticalScaleMax.value,
         channelFrequency.value, channelWidth.value, squelchEnabled.value, squelch.value, demodulationMode.value,
         demodulationEnabled.value, waterfallColorMap.value, fftDrawingType.value, fftRelativeFrequency.value,
-        fftWaterfallRatio.value, fftPeakHold.value, fontSize.value, showDebugInformation.value, sourceName.value,
+        fftWaterfallRatio.value, fftPeakHold.value, fontSize.value, showDebugInformation.value,
         recordingRunning.value, basebandRecordingRunning.value, license.value, displayStationsInFft.value,
         displayBandsInFft.value, demodulationWfmStereoAndRdsEnabled.value, extensionConnectionStateFlow.value,
     )
@@ -711,10 +730,9 @@ class AnalyzerSurface(context: Context,
             debouncedLabelUpdate()
         }
         coroutineScope.collectAppState(demodulationEnabled) { debouncedLabelUpdate() }
-        coroutineScope.collectAppState(sourceName) { debouncedLabelUpdate() }
         coroutineScope.collectAppState(waterfallColorMap) { drawingThread?.createWaterfallColorMap(it) }
         coroutineScope.collectAppState(fftDrawingType) { drawingThread?.apply { updateFftPaint() } }
-        coroutineScope.collectAppState(squelchSatisfied) { drawingThread?.squelchPaint?.color = if(it) Color.GREEN else Color.RED }
+        coroutineScope.collectAppState(squelchSatisfied) { drawingThread?.squelchPaint?.color = if(it) SQUELCH_OPEN else SQUELCH_CLOSED }
         coroutineScope.launch {
             stationListFlow.collect { newStationList ->
                 stationList = newStationList
@@ -773,20 +791,6 @@ class AnalyzerSurface(context: Context,
     private fun bandLabelBoxHeight(size: FontSize) = 4f + size.bandLabelFontSize + 12f + size.subBandLabelFontSize
 
     private fun labelRows(space: Float, rowHeight: Float) = (space / rowHeight).toInt().coerceIn(1, MAX_LABEL_ROWS)
-
-    // The overlay's right-aligned lines at the top (TopRightOverlayRenderer): the source name, and while
-    // demodulating the channel frequency and the signal meter below it. A station label row reaching
-    // into them ends left of them.
-    private fun stationLabelRightLimit(rowTop: Float, rowBottom: Float): Float {
-        val lineHeight = smallTextSize * 1.1f
-        val paint = Paint().apply { textSize = smallTextSize }
-        var widest = 0f
-        if (rowTop < stationLabelTopY + lineHeight)
-            widest = paint.measureText(sourceName.value)
-        if (demodulationEnabled.value && rowTop < stationLabelTopY + 3 * lineHeight && rowBottom > stationLabelTopY + lineHeight)
-            widest = maxOf(widest, paint.measureText("demod at 0000.000000 MHz"))
-        return if (widest == 0f) Float.MAX_VALUE else width * 0.99f - widest - 10f
-    }
 
     private fun updateStationLabels() {
         val drawingThread = drawingThread
@@ -933,12 +937,9 @@ class AnalyzerSurface(context: Context,
     ): List<StationLabel> {
         if (stations.isEmpty()) return emptyList()
         val sorted = stations.sortedByDescending { it.station.frequency } // right → left
-        val layerLeftEdges = FloatArray(layerCount) { layer ->
-            val rowTop = stationLabelBaseY - (layer + 1) * stationLabelRowHeight(textSize)
-            stationLabelRightLimit(rowTop, rowBottom = rowTop + textSize + STATION_LABEL_BOX_PADDING)
-        }
+        val layerLeftEdges = FloatArray(layerCount) { Float.MAX_VALUE }
         val results = mutableListOf<StationLabel>()
-        val paint = Paint().apply{ this.textSize = textSize }
+        val paint = Paint().apply{ this.textSize = textSize; typeface = labelTypeface }
 
         for ((station, bookmarkList) in sorted) {
             // check if station with same name & frequency is already placed; if yes: merge:
@@ -1045,7 +1046,7 @@ class AnalyzerSurface(context: Context,
         }.sortedBy { it.second } // sort by xStart
         val layers = Array(layerCount) { mutableListOf<BandLabel>() }
         val results = mutableListOf<BandLabel>()
-        val paint = Paint().apply{ this.textSize = textSize }
+        val paint = Paint().apply{ this.textSize = textSize; typeface = labelTypeface }
 
         for ((band, xStart, xEnd) in raw) {
             // visible width (clipped)
@@ -1148,17 +1149,11 @@ class AnalyzerSurface(context: Context,
         val labelLinePaint = Paint()
         private val quickTuneIndicatorPaint = Paint()   // Paint object to draw the quick tune/zoom gesture circle
         private val topRightOverlayRenderer = TopRightOverlayRenderer(
-            textPaint = textPaint,
             textSmallPaint = textSmallPaint,
             defaultPaint = defaultPaint,
-            squelchPaint = squelchPaint,
-            sourceName = sourceName,
             analyzerRunning = analyzerRunning,
             demodulationEnabled = demodulationEnabled,
             channelFrequency = channelFrequency,
-            squelch = squelch,
-            viewportVerticalScaleMin = viewportVerticalScaleMin,
-            viewportVerticalScaleMax = viewportVerticalScaleMax,
             recordingRunning = recordingRunning,
             squelchSatisfied = squelchSatisfied,
             recordOnlyWhenSquelchIsSatisfied = recordOnlyWhenSquelchIsSatisfied,
@@ -1193,6 +1188,9 @@ class AnalyzerSurface(context: Context,
         private var timeAverageSamples: FloatArray? = null // Used to calculate the average of multiple values in the past 'averagingLength' fft sample rows
         private var peaksYCoordinates: FloatArray? = null // peak hold y-coordinates
         private var colorBuffer: IntArray? = null // Preallocated color array
+        private var noiseFloor = Float.NaN    // the plot's noise in dB: smoothed, and as the colours use it now
+        private var colorFloor = Float.NaN
+        private val levelCounts = IntArray(256) // histogram of the FFT's byte scale for the noise floor
         private var lastMinDB: Float = 0f
         private var lastMaxDB: Float = 0f
         private var lastViewportFrequency: Long = 0
@@ -1202,23 +1200,25 @@ class AnalyzerSurface(context: Context,
 
         init {
             blackPaint.apply { color = Color.BLACK }
-            fftPaint.apply { color = Color.BLUE }
+            fftPaint.apply { strokeWidth = 3f; isAntiAlias = true }
             peakHoldPaint.apply {
-                color = Color.YELLOW
+                color = 0xB0FFFFFF.toInt()
                 style = Paint.Style.FILL
                 strokeWidth = 2f
             }
+            for (paint in listOf(textPaint, textSmallPaint, stationPaint, bandPaint, subBandPaint)) paint.typeface = labelTypeface
+            for (paint in listOf(textPaint, textSmallPaint)) paint.setShadowLayer(6f, 0f, 0f, Color.BLACK) // over the bars
             textPaint.apply {
-                color = Color.WHITE
+                color = GRID_TEXT
                 isAntiAlias = true
             }
             textSmallPaint.apply {
                 color = Color.WHITE
                 isAntiAlias = true
             }
-            channelSelectorPaint.apply { color = Color.YELLOW }
-            channelWidthSelectorPaint.apply { color = Color.WHITE }
-            squelchPaint.apply { color = if (squelchSatisfied.value) Color.GREEN else Color.RED }
+            channelSelectorPaint.apply { color = Color.WHITE; strokeWidth = STROKE_WIDTH_CHANNELSELECTOR; isAntiAlias = true }
+            channelWidthSelectorPaint.apply { color = CHANNEL_EDGE; strokeWidth = STROKE_WIDTH_CHANNELWIDTHSELECTOR; isAntiAlias = true }
+            squelchPaint.apply { color = if (squelchSatisfied.value) SQUELCH_OPEN else SQUELCH_CLOSED; strokeWidth = STROKE_WIDTH_SQUELCH; isAntiAlias = true }
             stationPaint.apply {
                 color = Color.WHITE
                 isAntiAlias = true
@@ -1374,6 +1374,44 @@ class AnalyzerSurface(context: Context,
             Log.i(LOGTAG, "DrawThread stopped. (Thread: " + this.name + ")")
         }
 
+        private var plotColorsWeakY = Float.NaN
+        private var plotColorsStrongY = Float.NaN
+
+        /** The level a fifth of [levelCounts]' [total] values lie below, in dB. */
+        private fun lowLevel(total: Int): Float {
+            var below = 0
+            for (i in levelCounts.indices) {
+                below += levelCounts[i]
+                if (below * 5 >= total) return i * FftProcessor.INV_SCALE + FftProcessor.MIN_DB
+            }
+            return FftProcessor.MIN_DB
+        }
+
+        /**
+         * Follows the noise of the plot, whose pixels are the maxima of their bins: the level a fifth of them
+         * lie below. A signal wider than the screen would pass for noise: the whole row's bins limit it.
+         */
+        private fun updateColorFloor(row: ByteArray, start: Int, samplesPerPx: Float, width: Int) {
+            levelCounts.fill(0)
+            for (b in row) levelCounts[b.toInt() and 0xFF]++
+            val limit = lowLevel(row.size) + NOISE_PEAK_DB
+            levelCounts.fill(0)
+            var pixels = 0
+            for (i in 0 until width) {
+                var j = start + (i * samplesPerPx).toInt()
+                val end = min(start + (i + 1) * samplesPerPx, row.size.toFloat())
+                if (j < 0 || j >= end) continue
+                var highest = 0
+                while (j < end) { highest = max(highest, row[j].toInt() and 0xFF); j++ }
+                levelCounts[highest]++
+                pixels++
+            }
+            val now = if (pixels > 0) min(lowLevel(pixels), limit) else limit
+            // at once after a jump (another band, another gain, another zoom), else slowly
+            noiseFloor = if (noiseFloor.isNaN() || abs(now - noiseFloor) > 6f) now else noiseFloor + 0.05f * (now - noiseFloor)
+            if (colorFloor.isNaN() || abs(noiseFloor - colorFloor) > 1f) colorFloor = noiseFloor
+        }
+
         private fun drawPreprocessing(waterfallBuffer: Array<ByteArray>,
                                       waterfallBufferDirtyMap: Array<Boolean>,
                                       peaks: FloatArray?,
@@ -1435,7 +1473,18 @@ class AnalyzerSurface(context: Context,
             val samplesPerPx = (end - start).toFloat() / width.toFloat() // number of fft samples per one pixel
             val dbDiff = maxDB - minDB
             val dbWidth = fftHeight / dbDiff // Size (in pixel) per 1dB in the fft
-            val scale = waterfallColorMapArray.size / dbDiff // scale for the color mapping of the waterfall
+            // The scale for the color mapping of the waterfall. The strength map starts at the noise, the others at minDB.
+            val followsNoise = waterfallColorMap.value == FftColorMap.SINTONIA
+            updateColorFloor(waterfallBuffer[currentRowIdx], start, samplesPerPx, width)
+            val colorBase = if (followsNoise) colorFloor else minDB
+            val scale = waterfallColorMapArray.size / (if (followsNoise) STRENGTH_MAP_DB else dbDiff)
+            // The plot's colours: the same ones at the same distance from the noise
+            fun plotY(snr: Float) = fftHeight - (colorFloor + snr - minDB) * dbWidth
+            if (plotY(WEAK_DB) != plotColorsWeakY || plotY(STRONG_DB) != plotColorsStrongY) {
+                plotColorsWeakY = plotY(WEAK_DB)
+                plotColorsStrongY = plotY(STRONG_DB)
+                fftPaint.setShader(LinearGradient(0f, plotY(WEAK_DB - 0.3f * (STRONG_DB - WEAK_DB)), 0f, plotColorsStrongY, PLOT_COLORS, PLOT_LEVELS, Shader.TileMode.CLAMP))
+            }
 
             val timeAveragingLength = fftAverageLength.value
             var avg: Float              // value of one pixel in mag (maximum of the bins it covers)
@@ -1459,6 +1508,10 @@ class AnalyzerSurface(context: Context,
             // Reset fft path and start at the first pixel:
             fftPath.reset()
             fftPath.moveTo(firstPixel.toFloat(), fftHeight.toFloat()) // start graph at the bottom left
+
+            // As bars: the highest point under each bar, so that narrow signals keep their height
+            val bars = fftDrawingType.value == FftDrawingType.BAR
+            var barTop = Float.MAX_VALUE
 
             var rowsProcessed = 0
             waterfallRowsPending = false
@@ -1499,7 +1552,15 @@ class AnalyzerSurface(context: Context,
                             timeAverageSamples[i] += avg
                         if(rowNumber == timeAveragingLength) {
                             val timeAverage = timeAverageSamples[i] / (timeAveragingLength + 1)
-                            fftPath.lineTo( i.toFloat(), (fftHeight - (timeAverage - minDB) * dbWidth))
+                            val y = fftHeight - (timeAverage - minDB) * dbWidth
+                            if (bars) {
+                                if (y < barTop) barTop = y
+                                if (i % barStep == barStep - 1) {
+                                    fftPath.addRect((i - barStep + 1).toFloat(), min(barTop, fftHeight - BAR_MIN_HEIGHT), (i + 1 - barGap).toFloat(), fftHeight.toFloat(), Path.Direction.CW)
+                                    barTop = Float.MAX_VALUE
+                                }
+                            } else
+                                fftPath.lineTo(i.toFloat(), y)
                             if(doAutoscale) {
                                 minMeasuredSignal = min(timeAverage, minMeasuredSignal)
                                 maxMeasuredSignal = max(timeAverage, maxMeasuredSignal)
@@ -1507,7 +1568,7 @@ class AnalyzerSurface(context: Context,
                         }
 
                         // Waterfall Color Buffer:
-                        val waterfallColorMapIndex = ((avg - minDB) * scale).toInt()
+                        val waterfallColorMapIndex = ((avg - colorBase) * scale).toInt()
                         colorBuffer[bufferIndex * width + i] = waterfallColorMapArray[if(waterfallColorMapIndex<0) 0 else if(waterfallColorMapIndex>=colorMapSize) colorMapSize-1 else waterfallColorMapIndex]
                     } else {
                         colorBuffer[bufferIndex * width + i] = black
@@ -1528,7 +1589,7 @@ class AnalyzerSurface(context: Context,
             waterfallTopRow = currentRowIdx
             waterfallTopRowTimeNs = fftProcessorData.newestRowTimeNs
             waterfallRowPeriodNs = fftProcessorData.rowPeriodNs
-            fftPath.lineTo(lastPixel.toFloat(), fftHeight.toFloat()) // end at the bottom right
+            if (!bars) fftPath.lineTo(lastPixel.toFloat(), fftHeight.toFloat()) // end at the bottom right
             if (doAutoscale && minMeasuredSignal < maxMeasuredSignal) {
                 minMeasuredSignal -= 5f // leave a bit room
                 maxMeasuredSignal += 5f
@@ -1623,7 +1684,7 @@ class AnalyzerSurface(context: Context,
                         c.drawLine(channelPosition, fftHeight.toFloat(), channelPosition, height.toFloat(), channelSelectorPaint)
                     }
 
-                    topRightOverlayRenderer.draw(c, width, height, frameRate, averageSignalStrength.value, demodStatus, demodPacketCounts, extensionConnectionState)
+                    topRightOverlayRenderer.draw(c, width, height, frameRate, demodStatus, demodPacketCounts, extensionConnectionState)
 
                     drawQuickTuneIndicator(c)
                 } else Log.d(LOGTAG, "draw: Canvas is null.")
@@ -1762,7 +1823,7 @@ class AnalyzerSurface(context: Context,
 
                     // Draw Frequency Text (always in MHz)
                     tickFreqMHz = tickFreq / MHZ
-                    textStr = if (tickFreqMHz == tickFreqMHz.toInt().toDouble()) String.format("%d", tickFreqMHz.toInt()) else String.format("%s", tickFreqMHz)
+                    textStr = (if (tickFreqMHz == tickFreqMHz.toInt().toDouble()) "${tickFreqMHz.toInt()}" else "$tickFreqMHz").replace('.', ',')
                     textPaint.getTextBounds(textStr, 0, textStr.length, bounds)
                     textPos = tickPos - bounds.width() / 2
 
@@ -1777,7 +1838,7 @@ class AnalyzerSurface(context: Context,
 
                     // Draw Frequency Text (always in MHz)...
                     tickFreqMHz = tickFreq / MHZ
-                    textStr = if (tickFreqMHz == tickFreqMHz.toInt().toDouble()) String.format("%d", tickFreqMHz.toInt()) else String.format("%s", tickFreqMHz)
+                    textStr = (if (tickFreqMHz == tickFreqMHz.toInt().toDouble()) "${tickFreqMHz.toInt()}" else "$tickFreqMHz").replace('.', ',')
                     textSmallPaint.getTextBounds(textStr, 0, textStr.length, bounds)
                     textPos = tickPos - bounds.width() / 2
 
@@ -1791,12 +1852,12 @@ class AnalyzerSurface(context: Context,
                     }
                 } else {
                     // Minor tick (<tickSize> Hz)
-                    tickHeight = (gridSize / 4.0).toFloat()
+                    tickHeight = 0f
                 }
 
-                // Draw the tick line:
-                c.drawLine(
-                    tickPos, fftHeight.toFloat(), tickPos, fftHeight - tickHeight,
+                // Draw the tick line (none for the minor ones: they would look like bars of the spectrum):
+                if (tickHeight > 0f) c.drawLine(
+                    tickPos, fftHeight.toFloat(), tickPos, fftHeight - gridSize / 6f,
                     textPaint
                 )
                 tickFreq += tickSize.toLong()
@@ -1905,7 +1966,7 @@ class AnalyzerSurface(context: Context,
             val outerDragHandleYPosition = fftHeight - (outerDragHandlePositionDb-minDB)*dbWidth
 
             // draw half transparent channel area:
-            channelWidthSelectorPaint.alpha = 0x40
+            channelWidthSelectorPaint.alpha = 0x38
             c.drawRect(leftBorder, 0f, rightBorder, squelchYPosition, channelWidthSelectorPaint)
             channelWidthSelectorPaint.alpha = 0xff
 
@@ -1972,29 +2033,17 @@ class AnalyzerSurface(context: Context,
                 channelWidthSelectorPaint.alpha = 0xff
             }
 
-            // Draw the ticks from the top to the bottom. Stop as soon as we interfere with the frequency scale
+            // A line and its value every 10 dB (every 20 or 50 where they would touch), from the top to the
+            // bottom. Stop as soon as we interfere with the frequency scale
+            val step = listOf(10, 20, 50).firstOrNull { it * pixelPerMinorTick > textPaint.textSize * 1.6f } ?: 100
+            val linePaint = Paint(textPaint).apply { color = (textPaint.color and 0x00ffffff) or 0x2A000000; clearShadowLayer() }
             var tickDB = maxDB.toInt()
             var tickPos = (maxDB - tickDB) * pixelPerMinorTick
             while (tickDB > minDB) {
-                var tickWidth: Float
-                if (tickDB % 10 == 0) {
-                    // Major Tick (10dB)
-                    tickWidth = (gridSize / 3.0).toFloat()
-                    // Draw the dB value:
-                    c.drawText("" + tickDB, (gridSize / 2.9).toFloat(), tickPos, textPaint)
-                    // Draw grid line across the entire FFT plot:
-                    val savedColor = textPaint.color
-                    textPaint.color = (savedColor and 0x00ffffff) or 0x44000000
-                    c.drawLine(0f, tickPos, width.toFloat(), tickPos, textPaint)
-                    textPaint.color = savedColor
-                } else if (tickDB % 5 == 0) {
-                    // 5 dB tick
-                    tickWidth = (gridSize / 3.5).toFloat()
-                } else {
-                    // Minor tick
-                    tickWidth = (gridSize / 5.0).toFloat()
+                if (tickDB % step == 0) {
+                    c.drawLine(0f, tickPos, width.toFloat(), tickPos, linePaint)
+                    if (tickPos > textPaint.textSize) c.drawText("$tickDB", gridSize * 0.15f, tickPos - textPaint.textSize * 0.25f, textPaint)
                 }
-                c.drawLine(0f, tickPos, tickWidth, tickPos, textPaint)
                 tickPos += pixelPerMinorTick
 
                 // stop if we interfere with the frequency grid:
@@ -2162,8 +2211,6 @@ class AnalyzerSurface(context: Context,
                 FftDrawingType.BAR -> fftPaint.style = Paint.Style.FILL
                 FftDrawingType.LINE ->  fftPaint.style = Paint.Style.STROKE
             }
-            // Recreate the shaders:
-            fftPaint.apply { setShader( LinearGradient( 0f, 0f, 0f, fftHeight.toFloat(), Color.WHITE, Color.BLUE, Shader.TileMode.MIRROR ) ) }
         }
 
         fun updateTextPaint() {
@@ -2183,26 +2230,21 @@ class AnalyzerSurface(context: Context,
             )
         }
 
+        /** While the radio is off: a spectrum at rest, and what this app is. */
         fun drawWatermark() {
             var c: Canvas? = null
-            val bitmap: Bitmap = BitmapFactory.decodeResource(resources, R.drawable.rfanalyzer2)
-            var text = if(BuildConfig.IS_FOSS) {
-                "DA RF ANALYZER"
+            val origin = if(BuildConfig.IS_FOSS) {
+                "da RF Analyzer"
             } else {
                 when (license.value) {
-                    License.FULL -> "FULL VERSION"
-                    License.BASE -> "BASE VERSION"
-                    License.TRIAL -> "TRIAL VERSION"
+                    License.FULL -> "Full version"
+                    License.BASE -> "Base version"
+                    License.TRIAL -> "Trial version"
                 }
             }
-            val paint = Paint()
-            val textPaint = Paint()
-            textPaint.color = Color.DKGRAY
-            textPaint.textSize = 50f
-            val matrix = ColorMatrix()
-            matrix.setSaturation(0f) // 0 = grayscale
-            paint.colorFilter = ColorMatrixColorFilter(matrix)
-            paint.alpha = 100
+            val density = resources.displayMetrics.density
+            val barPaint = Paint().apply { color = RESTING_BAR }
+            val namePaint = Paint().apply { color = RESTING_TEXT; textSize = 17f * density; typeface = labelTypeface; isAntiAlias = true; textAlign = Paint.Align.CENTER }
             try {
                 if (!running) return  // make sure not to try to lock the canvas if we should exit..
                 if (!holder.surface.isValid) return
@@ -2210,14 +2252,15 @@ class AnalyzerSurface(context: Context,
                 if (c != null) {
                     // Clear the canvas:
                     c.drawColor(Color.BLACK, PorterDuff.Mode.CLEAR)
-                    val dstRect = Rect(width/2 - 512/2, height/8, width/2 + 512/2, height/8 + 512)
-                    val srcRect = Rect(0, 0, bitmap.width, bitmap.height)
-                    c.drawBitmap(bitmap, srcRect, dstRect, paint)
-                    textPaint.getTextBounds(text, 0, text.length, bounds)
-                    c.drawText(text, width/2f - bounds.width()/2, height/8f + 512 + bounds.height() + 20, textPaint)
-                    text = "SINTONIA SDR"
-                    textPaint.getTextBounds(text, 0, text.length, bounds)
-                    c.drawText(text, width/2f - bounds.width()/2, height/8f - bounds.height() - 20, textPaint)
+                    val base = height * 0.62f
+                    val step = 2 * barStep
+                    for (x in 0 until width step step) {
+                        val u = x / width.toFloat()
+                        fun hill(at: Float, wide: Float) = exp(-((u - at) / wide) * ((u - at) / wide))
+                        val h = height * (0.03f + 0.34f * hill(0.5f, 0.055f) + 0.12f * hill(0.17f, 0.025f) + 0.09f * hill(0.8f, 0.04f))
+                        c.drawRect(x.toFloat(), base - h, (x + step - 2 * barGap).toFloat(), base, barPaint)
+                    }
+                    c.drawText("Sintonia SDR, $origin", width / 2f, base + 34f * density, namePaint)
                 } else Log.d(LOGTAG, "drawWatermark: Canvas is null.")
             } catch (e: Exception) {
                 Log.e(LOGTAG, "drawWatermark: Error while drawing on the canvas. Stop!")

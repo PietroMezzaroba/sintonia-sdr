@@ -1,5 +1,7 @@
 package com.mantz_it.rfanalyzer.ui.tabs
 
+import com.mantz_it.rfanalyzer.ui.Bad
+import androidx.compose.material3.ButtonDefaults
 import com.mantz_it.rfanalyzer.digiext.rds.RdsPtyTable
 import com.mantz_it.rfanalyzer.digiext.DigitalAction
 import com.mantz_it.rfanalyzer.digiext.DigitalFeatures
@@ -442,12 +444,13 @@ fun DemodulationTabComposable(
                     Button(
                         onClick = { showBookmarkDialog = true },
                         shape = MaterialTheme.shapes.small,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface),
                         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
                         modifier = Modifier
-                            .padding(start = 4.dp, end = 2.dp, top = 12.dp)
-                            .height(58.dp)
+                            .padding(start = 6.dp)
+                            .height(DEFAULT_MIN_BOX_HEIGHT)
                             .align(Alignment.CenterVertically)
-                    ) { OverlayIcon(Icons.Default.MenuBook, Icons.Default.Favorite, contentDescription = "Station Favorites", mainIconSize = 32.dp, badgeIconSize = 12.dp, badgePadding = 3.dp, badgeTint = Color.Red, badgeAlignment = Alignment.CenterStart) }
+                    ) { OverlayIcon(Icons.Default.MenuBook, Icons.Default.Favorite, contentDescription = "Station Favorites", mainIconSize = 32.dp, badgeIconSize = 12.dp, badgePadding = 3.dp, badgeTint = Bad, badgeAlignment = Alignment.CenterStart) }
                 }
                 TunerWheel(
                     onRotationEvent = demodulationTabActions.onTunerWheelDelta,
@@ -946,7 +949,7 @@ fun TunerWheel(
     sensitivity: Float = 0.5f,   // how aggressive/sensitive does the wheel react to input
     enableHapticFeedback: Boolean = true
 ) {
-    val borderColor = MaterialTheme.colorScheme.secondary
+    val frameColor = MaterialTheme.colorScheme.surfaceContainer
     val animatedRotation = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val velocityTracker = remember { VelocityTracker() }
@@ -1016,19 +1019,11 @@ fun TunerWheel(
             val center = size / 2f
             val wheelWidth = size.width * 0.9f
 
-            // Draw outer frame
+            // Draw frame
             drawRoundRect(
-                color = Color.Black,
-                cornerRadius = CornerRadius(20f, 20f),
+                color = frameColor,
+                cornerRadius = CornerRadius(20.dp.toPx()),
                 size = size
-            )
-
-            // Draw border
-            drawRoundRect(
-                color = borderColor,
-                cornerRadius = CornerRadius(20f, 20f),
-                size = size,
-                style = Stroke(width = 4f)
             )
 
             // Draw wheel
@@ -1049,7 +1044,7 @@ fun TunerWheel(
             drawPath(
                 path = path,
                 brush = Brush.horizontalGradient(
-                    listOf(Color.Black, Color.LightGray, Color.Black),
+                    listOf(frameColor, Color(0xFF8E8E98), frameColor),
                     startX = 0f,
                     endX = size.width
                 )
@@ -1067,8 +1062,8 @@ fun TunerWheel(
                 val lineStart = Offset(center.width + x, center.height * 0.2f + y)
                 val lineEnd = Offset(center.width + x, center.height * 1.8f - y)
 
-                drawLine(color = Color.LightGray, start = lineStart, end = lineEnd, strokeWidth = tickWidth)
-                drawLine(color = Color.DarkGray, start = lineStart + Offset(tickWidth, 0f), end = lineEnd + Offset(tickWidth, 0f), strokeWidth = tickWidth*2)
+                drawLine(color = Color.White, start = lineStart, end = lineEnd, strokeWidth = tickWidth)
+                drawLine(color = Color(0xFF3A3A42), start = lineStart + Offset(tickWidth, 0f), end = lineEnd + Offset(tickWidth, 0f), strokeWidth = tickWidth*2)
             }
         }
     }

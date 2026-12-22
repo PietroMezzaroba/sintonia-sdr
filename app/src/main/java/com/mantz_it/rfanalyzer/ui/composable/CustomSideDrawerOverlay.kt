@@ -1,5 +1,10 @@
 package com.mantz_it.rfanalyzer.ui.composable
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -9,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -93,7 +97,8 @@ data class FabAction(val icon: ImageVector, val label: String, val customIconCom
  * @param isDrawerOpen Whether the drawer is open.
  * @param onDismiss Called when the drawer should close (back, or dragged closed).
  * @param onOpen Called by the open button shown while the drawer is closed.
- * @param drawerHeader Composable shown above [drawerContent] (the tab row).
+ * @param tabBar The floating bar: over everything at the bottom with a bottom drawer (also while it is closed),
+ *   at the bottom of the drawer with a side drawer.
  * @param drawerContent Composable content that is displayed inside the drawer.
  * @param content Composable content of the main screen.
  * @param modifier Modifier to be applied to the drawer overlay container.
@@ -101,7 +106,8 @@ data class FabAction(val icon: ImageVector, val label: String, val customIconCom
  * @param drawerWidth Width of a side drawer, maximum width of the bottom drawer.
  * @param animationDuration Duration of the drawer open/close animation in milliseconds.
  * @param drawerSide Side of the screen where the drawer appears.
- * @param cornerRadius Corner radius of the drawer; the drag handle lies in this strip.
+ * @param cornerRadius Corner radius of the drawer.
+ * @param handleStrip The strip at the drawer's edge the drag handle lies in.
  * @param dragThresholdFraction Fraction of the drawer's size that must be dragged to close it.
  * @param enableSwipe Whether the drag handle opens/closes the drawer.
  */
@@ -110,23 +116,24 @@ fun CustomSideDrawerOverlay(
     isDrawerOpen: Boolean,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
-    drawerHeader: @Composable () -> Unit,
+    tabBar: @Composable () -> Unit,
     drawerContent: @Composable () -> Unit,
     content: @Composable () -> Unit,
     fabActions: List<FabAction>,
     modifier: Modifier = Modifier,
     /** Small info hovering at the start, level with the FAB's bottom, moving with the drawer like it. */
     floatingInfo: (@Composable () -> Unit)? = null,
-    drawerSizeExpanded: Dp = 350.dp,
+    drawerSizeExpanded: Dp = 430.dp,
     drawerWidth: Dp = 400.dp,
     animationDuration: Int = 300,
     drawerSide: DrawerSide = DrawerSide.BOTTOM,
-    cornerRadius: Dp = 10.dp,
+    cornerRadius: Dp = 30.dp,
+    handleStrip: Dp = 20.dp,
     dragThresholdFraction: Float = 0.7f,
     enableSwipe: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
-    val drawerHandleColor = MaterialTheme.colorScheme.secondary
+    val drawerHandleColor = MaterialTheme.colorScheme.outline
 
     val density = LocalDensity.current
 
@@ -154,6 +161,10 @@ fun CustomSideDrawerOverlay(
         )
     }
 
+    // The content ends where the bottom drawer begins. It follows when the drawer has come to rest, not
+    // while it moves: a surface that is resized on every frame flickers.
+    var settledTopPx by remember { mutableFloatStateOf(if (isDrawerOpen) drawerSizeFullScreenPx - drawerSizePx else drawerSizeFullScreenPx) }
+
     // Launch animation when the drawer state changes
     LaunchedEffect(isDrawerOpen) {
         val targetOffset =
@@ -169,10 +180,12 @@ fun CustomSideDrawerOverlay(
                     DrawerSide.BOTTOM -> drawerSizeFullScreenPx
                 }
             }
+        if (!isDrawerOpen) settledTopPx = targetOffset
         offset.animateTo(
             targetValue = targetOffset,
             animationSpec = tween(durationMillis = animationDuration)
         )
+        settledTopPx = targetOffset
     }
 
     if (isDrawerOpen) {
@@ -186,14 +199,18 @@ fun CustomSideDrawerOverlay(
         Box(modifier = when {
             (isDrawerOpen && drawerSide == DrawerSide.LEFT)  -> Modifier.padding(start = drawerWidth)
             (isDrawerOpen && drawerSide == DrawerSide.RIGHT) -> Modifier.padding(end = drawerWidth)
+            // never smaller than the upper 45 %: a drawer pulled up further covers it
+            drawerSide == DrawerSide.BOTTOM -> Modifier.padding(bottom = with(density) {
+                (drawerSizeFullScreenPx - settledTopPx - handleStrip.toPx()).coerceIn(0f, drawerSizeFullScreenPx * 0.55f).toDp()
+            })
             else -> Modifier
         }
         ) {
             content()
         }
 
-        // Drawer open button (only when closed)
-        if (!isDrawerOpen) {
+        // Drawer open button (only when closed; the bottom drawer opens with the tab bar)
+        if (!isDrawerOpen && drawerSide != DrawerSide.BOTTOM) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment =
@@ -207,16 +224,11 @@ fun CustomSideDrawerOverlay(
                     onClick = onOpen,
                     modifier = Modifier
                         .padding(
-                            bottom = if (drawerSide == DrawerSide.BOTTOM) 24.dp else 0.dp,
                             start = if (drawerSide == DrawerSide.LEFT) 16.dp else 0.dp,
                             end   = if (drawerSide == DrawerSide.RIGHT) 16.dp else 0.dp
                         )
                         .size(56.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            shape = CircleShape,
-                        )
-                        .border(1.dp, Color.White, shape = CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
                 ) {
                     Icon(
                         imageVector =
@@ -236,8 +248,8 @@ fun CustomSideDrawerOverlay(
             modifier = Modifier.then(
                 if (drawerSide == DrawerSide.BOTTOM) {
                     Modifier
-                        .padding(horizontal = 10.dp)
-                        .widthIn(max = drawerWidth)
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
                         .height(screenHeightDp - with(density){offset.value.toDp()})  // Bottom drawer drag affects size of drawer
                 } else {
                     Modifier.fillMaxHeight().width(drawerWidth)
@@ -257,10 +269,7 @@ fun CustomSideDrawerOverlay(
                     }
                 )
                 .background(
-                    color = if(drawerSide == DrawerSide.BOTTOM)
-                                MaterialTheme.colorScheme.surfaceVariant   // the handle strip matches the content (portrait)
-                            else
-                                MaterialTheme.colorScheme.surface,         // darker handle strip (landscape)
+                    color = MaterialTheme.colorScheme.surface,
                     shape = if (cornerRadius > 0.dp) {
                         if (drawerSide == DrawerSide.LEFT) {
                             RoundedCornerShape(topEnd = cornerRadius, bottomEnd = cornerRadius)
@@ -274,26 +283,17 @@ fun CustomSideDrawerOverlay(
                     }
                 )
                 .drawBehind {
-                    // The drag handle: a line in the corner-radius strip
-                    val strokeWidth = 2.dp.toPx()
-                    if (drawerSide == DrawerSide.BOTTOM) {
-                        drawLine(
-                            color = drawerHandleColor,
-                            start = Offset(size.width / 4, cornerRadius.toPx() / 2),
-                            end = Offset(size.width / 4 * 3, cornerRadius.toPx() / 2),
-                            strokeWidth = strokeWidth
-                        )
-                    } else {
-                        val xOffset = if(drawerSide == DrawerSide.LEFT)
-                            size.width - cornerRadius.toPx()/2
-                            else cornerRadius.toPx()/2
-                        drawLine(
-                            color = drawerHandleColor,
-                            start = Offset(xOffset, size.height / 4),
-                            end = Offset(xOffset, size.height / 4 * 3),
-                            strokeWidth = strokeWidth
-                        )
+                    // The drag handle: a short bar in the handle strip
+                    val long = 40.dp.toPx()
+                    val thick = 4.dp.toPx()
+                    val strip = handleStrip.toPx()
+                    val handle = if (drawerSide == DrawerSide.BOTTOM) Size(long, thick) else Size(thick, long)
+                    val at = when (drawerSide) {
+                        DrawerSide.BOTTOM -> Offset((size.width - long) / 2, (strip - thick) / 2)
+                        DrawerSide.LEFT   -> Offset(size.width - (strip + thick) / 2, (size.height - long) / 2)
+                        DrawerSide.RIGHT  -> Offset((strip - thick) / 2, (size.height - long) / 2)
                     }
+                    drawRoundRect(drawerHandleColor, at, handle, CornerRadius(thick / 2))
                 }
         ) {
             // Content inside the drawer, padded to leave the drag handle strip free.
@@ -302,14 +302,14 @@ fun CustomSideDrawerOverlay(
             // AnalyzerSurface and retune. The drag-handle Box below is a later sibling and so is
             // still hit-tested first.
             Box(modifier = Modifier.pointerHitTestSink().then(when(drawerSide) {
-                DrawerSide.LEFT   -> Modifier.padding(end   = cornerRadius)
-                DrawerSide.RIGHT  -> Modifier.padding(start = cornerRadius)
-                DrawerSide.BOTTOM -> Modifier.padding(top   = cornerRadius)
-            }).background(MaterialTheme.colorScheme.surfaceVariant)  // background of the content
-            ) {
+                DrawerSide.LEFT   -> Modifier.padding(end   = handleStrip)
+                DrawerSide.RIGHT  -> Modifier.padding(start = handleStrip)
+                DrawerSide.BOTTOM -> Modifier.padding(top   = handleStrip)
+            })) {
                 Column {
-                    drawerHeader()
-                    drawerContent()
+                    if (drawerSide != DrawerSide.BOTTOM) Spacer(Modifier.height(10.dp))
+                    Box(Modifier.weight(1f)) { drawerContent() }
+                    if (drawerSide == DrawerSide.BOTTOM) Spacer(Modifier.height(TAB_BAR_SPACE)) else tabBar()
                 }
             }
 
@@ -331,8 +331,8 @@ fun CustomSideDrawerOverlay(
                         y = if (drawerSide == DrawerSide.BOTTOM) dragHandleOffset.times(-1) else 0.dp,
                     )
                     .then(
-                        if (drawerSide == DrawerSide.BOTTOM) Modifier.fillMaxWidth(0.95f).height(cornerRadius + dragHandleOffset + 3.dp) // +3.dp to overlap minimal into the tab header
-                        else Modifier.fillMaxHeight().width(cornerRadius + dragHandleOffset + 5.dp) // +5.dp to overlap a bit into the tab space (which is padding anyway)
+                        if (drawerSide == DrawerSide.BOTTOM) Modifier.fillMaxWidth(0.95f).height(handleStrip + dragHandleOffset)
+                        else Modifier.fillMaxHeight().width(handleStrip + dragHandleOffset + 5.dp) // +5.dp to overlap a bit into the tab space (which is padding anyway)
                     )
                     .pointerInput(Unit) {
                         if (enableSwipe) {
@@ -362,6 +362,7 @@ fun CustomSideDrawerOverlay(
                                             animationSpec = tween(durationMillis = animationDuration)
                                         )
 
+                                        settledTopPx = offset.value
                                         if (shouldClose) {
                                             onDismiss()
                                         }
@@ -388,6 +389,12 @@ fun CustomSideDrawerOverlay(
             )
         }
 
+        // What floats at the bottom sits on the drawer, or on the tab bar while the drawer is lower than it
+        val barPx = with(density) { (TAB_BAR_SPACE - 8.dp).roundToPx() }
+        fun aboveBar(y: Int) = minOf(y, -barPx)
+
+        if (drawerSide == DrawerSide.BOTTOM) Box(Modifier.align(Alignment.BottomCenter)) { tabBar() }
+
         if (floatingInfo != null) {
             // Above the bottom drawer's start edge, or at the bottom of the content next to a side
             // drawer. Its own 8 dp touch margin puts what it shows level with the FAB's bottom.
@@ -398,7 +405,7 @@ fun CustomSideDrawerOverlay(
                     .offset {
                         IntOffset(
                             x = if (drawerSide == DrawerSide.LEFT) (offset.value + drawerWidthPx).roundToInt() else 0,
-                            y = if (drawerSide == DrawerSide.BOTTOM) offset.value.roundToInt() - drawerSizeFullScreenPx.toInt() else 0,
+                            y = if (drawerSide == DrawerSide.BOTTOM) aboveBar(offset.value.roundToInt() - drawerSizeFullScreenPx.toInt()) else 0,
                         )
                     }
             ) {
@@ -421,7 +428,7 @@ fun CustomSideDrawerOverlay(
         }
         val fabOffset = IntOffset( // offsets according to the drawer position
             x = if (drawerSide == DrawerSide.BOTTOM) 0 else if (drawerSide == DrawerSide.LEFT) 0 else offset.value.toInt() - drawerWidthPx.toInt(),
-            y = if (drawerSide != DrawerSide.BOTTOM) 0 else offset.value.roundToInt() - drawerSizeFullScreenPx.toInt()
+            y = if (drawerSide != DrawerSide.BOTTOM) 0 else aboveBar(offset.value.roundToInt() - drawerSizeFullScreenPx.toInt())
         )
         // The menu opens upwards from the FAB (whose top is 72 dp above the bottom drawer's top edge).
         // When the bottom drawer is pulled up so far that the menu doesn't fit above, it opens
@@ -454,13 +461,12 @@ fun CustomSideDrawerOverlay(
         }
         FloatingActionButton(
             onClick = { fabExpanded = !fabExpanded },
-            containerColor = if (!fabExpanded) MaterialTheme.colorScheme.onPrimary else Color.Transparent,
+            containerColor = if (!fabExpanded) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
             modifier = Modifier
                 .padding(16.dp)
                 .offset { fabOffset }
-                .then(
-                    if (!fabExpanded) Modifier.border(1.dp, Color.White, shape = MaterialTheme.shapes.medium) else Modifier
-                )
         ) {
             if (fabExpanded) {
                 Surface(shape = CircleShape, shadowElevation = 4.dp, color = MaterialTheme.colorScheme.secondaryContainer) {

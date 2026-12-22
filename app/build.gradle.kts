@@ -18,9 +18,9 @@ android {
         applicationId = "com.pietro.sintonia"
         minSdk = 28
         targetSdk = 37
-        versionCode = 2
+        versionCode = 3
         // Based on RF Analyzer 2.3.1, versionCode 20303   // major·10000 + minor·100 + number of the upload (2.3beta1 = 20301, 2.3 = 20302, 2.3.1 = 20303)
-        versionName = "0.2"
+        versionName = "0.3"
         ndk { abiFilters += "arm64-v8a" } // the decoders are built for 64 bit ARM only
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

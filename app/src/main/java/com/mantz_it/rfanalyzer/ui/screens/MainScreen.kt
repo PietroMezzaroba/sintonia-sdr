@@ -1,11 +1,16 @@
 package com.mantz_it.rfanalyzer.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.mantz_it.rfanalyzer.ui.Bad
+import com.mantz_it.rfanalyzer.ui.composable.SignalHeader
+import com.mantz_it.rfanalyzer.ui.composable.TabBar
 import com.mantz_it.rfanalyzer.location.LocationSheet
 import com.mantz_it.rfanalyzer.digiext.DigitalFeatures
 import android.content.res.Configuration
 import android.util.Log
 import android.view.ViewGroup
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,9 +33,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -145,7 +148,8 @@ fun MainScreen(analyzerSurface: AnalyzerSurface, viewModel: MainViewModel, appSt
                 else DrawerSide.LEFT
             } else DrawerSide.BOTTOM,
             content = {
-                Box(modifier = Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().background(Color.Black)) {
+                    SignalHeader(appStateRepository, compact = isLandscape)
                     AndroidView(
                         factory = { _ ->
                             Log.d("MainScreen", "AndroidView.factory: reusing surface: ${System.identityHashCode(analyzerSurface)} (parent: ${analyzerSurface.parent})")
@@ -153,38 +157,16 @@ fun MainScreen(analyzerSurface: AnalyzerSurface, viewModel: MainViewModel, appSt
                             (analyzerSurface.parent as? ViewGroup)?.removeView(analyzerSurface)
                             analyzerSurface
                         },
-                        modifier = Modifier
-                            .fillMaxSize()
+                        modifier = Modifier.fillMaxWidth().weight(1f)
                     )
                 }
             },
-            drawerHeader = {
-                AnimatedContent(targetState = visibleTabs, label = "tabs") { tabs ->
-                    PrimaryScrollableTabRow(
-                        selectedTabIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
-                        minTabWidth = 48.dp
-                    ) {
-                        tabs.forEach { tab ->
-                            Tab(
-                                selected = selectedTab == tab,
-                                onClick = { selectedTab = tab }
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .height(48.dp)
-                                        .padding(horizontal = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(tab.icon, contentDescription = tab.displayName)
-                                    if (selectedTab == tab) {
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(tab.displayName)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            tabBar = {
+                // a tap on the open tab closes the drawer, one on any other tab opens it
+                TabBar(visibleTabs, selectedTab.takeIf { isDrawerOpen.value }, onSelect = {
+                    isDrawerOpen.value = !(isDrawerOpen.value && it == selectedTab)
+                    selectedTab = it
+                })
             },
             drawerContent = {
                 if (selectedTab !in visibleTabs) {
@@ -225,7 +207,7 @@ fun MainScreen(analyzerSurface: AnalyzerSurface, viewModel: MainViewModel, appSt
                             mainIconSize = 32.dp,
                             badgeIconSize = 12.dp,
                             badgePadding = 3.dp,
-                            badgeTint = Color.Red,
+                            badgeTint = Bad,
                             badgeAlignment = Alignment.CenterStart
                         )
                     },

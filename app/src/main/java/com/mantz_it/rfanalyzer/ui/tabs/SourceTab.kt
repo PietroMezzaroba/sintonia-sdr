@@ -1,5 +1,10 @@
 package com.mantz_it.rfanalyzer.ui.tabs
 
+import com.mantz_it.rfanalyzer.ui.composable.DEFAULT_MIN_BOX_HEIGHT
+import com.mantz_it.rfanalyzer.ui.Warn
+import com.mantz_it.rfanalyzer.ui.Night
+import com.mantz_it.rfanalyzer.ui.Good
+import androidx.compose.material3.ButtonDefaults
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -273,9 +278,10 @@ fun SourceTabComposable(
             Button(
                 onClick = sourceTabActions.onStartStopClicked,
                 shape = MaterialTheme.shapes.small,
+                colors = ButtonDefaults.buttonColors(containerColor = if (analyzerRunning) Warn else Good, contentColor = Night),
                 modifier = Modifier
-                    .padding(start = 8.dp, end = 2.dp, top = 11.dp)
-                    .height(60.dp)
+                    .padding(start = 6.dp)
+                    .height(DEFAULT_MIN_BOX_HEIGHT)
                     .align(Alignment.CenterVertically)
                     .weight(0.382f)
             ) {
@@ -286,7 +292,7 @@ fun SourceTabComposable(
                         modifier = Modifier.size(40.dp)
                     )
                 } else if (analyzerStartPending) {
-                    CircularProgressIndicator(color = Color.White)
+                    CircularProgressIndicator(color = Night)
                 } else {
                     Icon(
                         painter = painterResource(R.drawable.play_circle),

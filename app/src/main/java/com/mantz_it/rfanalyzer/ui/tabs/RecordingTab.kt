@@ -16,13 +16,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.mantz_it.rfanalyzer.R
 import com.mantz_it.rfanalyzer.ui.RFAnalyzerTheme
 import kotlinx.coroutines.delay
+import com.mantz_it.rfanalyzer.ui.Bad
 import com.mantz_it.rfanalyzer.ui.composable.LocalShowHelp
 import com.mantz_it.rfanalyzer.ui.composable.OutlinedBox
 import com.mantz_it.rfanalyzer.ui.composable.OutlinedSlider
@@ -123,6 +126,7 @@ fun RecordingTabComposable(
         Button(
             onClick = recordingTabActions.onViewRecordingsClicked,
             shape = MaterialTheme.shapes.small,
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(55.dp)
@@ -159,7 +163,7 @@ fun RecordingTabComposable(
                         painter = painterResource(R.drawable.circle),
                         contentDescription = "Start",
                         modifier = Modifier.padding(vertical = 6.dp),
-                        tint = Color.Red
+                        tint = Bad
                     )
                 }
             }
@@ -182,7 +186,7 @@ fun RecordingTabComposable(
                         painter = painterResource(R.drawable.circle),
                         contentDescription = "Start",
                         modifier = Modifier.padding(vertical = 6.dp),
-                        tint = Color.Red
+                        tint = Bad
                     )
                 }
             }
@@ -254,7 +258,7 @@ fun StopAfterDropDown(
     }
     OutlinedBox(
         label = label,
-        modifier = modifier.height(75.dp),
+        modifier = modifier.height(88.dp),
         helpSubPath = helpSubPath
     ) {
         Row(modifier = Modifier.align(Alignment.Center)) {
@@ -294,7 +298,7 @@ fun StopAfterDropDown(
                     if (enabled) expandedState = !expandedState
                 }) {
 
-                Row(Modifier.fillMaxHeight().menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled)) {
+                Row(Modifier.fillMaxHeight().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled)) {
                     Text(
                         text = selectedUnit.displayName,
                         textAlign = TextAlign.End,

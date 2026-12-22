@@ -342,7 +342,6 @@ class MainActivity: ComponentActivity() {
         // Create the AnalyzerSurface
         analyzerSurface = AnalyzerSurface(
             context = this,
-            sourceName = appStateRepository.sourceName,
             analyzerRunning = appStateRepository.analyzerRunning,
             sourceOptimalSampleRates = appStateRepository.sourceSupportedSampleRates,
             sourceFrequency = appStateRepository.sourceFrequency,
@@ -377,7 +376,6 @@ class MainActivity: ComponentActivity() {
             viewportVerticalScaleMax = appStateRepository.viewportVerticalScaleMax,
             viewportStartFrequency = appStateRepository.viewportStartFrequency,
             viewportEndFrequency = appStateRepository.viewportEndFrequency,
-            averageSignalStrength = appStateRepository.averageSignalStrength,
             squelchSatisfied = appStateRepository.squelchSatisfied,
             license = appStateRepository.license,
             fftProcessorData = appStateRepository.fftProcessorData,
@@ -962,6 +960,7 @@ class MainActivity: ComponentActivity() {
 
     private fun onStopClickedAction(reason: String) {
         Log.d(TAG, "onStopClickedAction ($reason): Stopping Service..")
+        com.mantz_it.rfanalyzer.scan.Scanner.stop()
         if(isBound) {
             analyzerService?.stopAnalyzer(reason)
         } else if (appStateRepository.analyzerRunning.value || appStateRepository.analyzerStartPending.value) {

@@ -617,6 +617,12 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    /** The search keeps moving the radio: a recording of it would hold many frequencies. */
+    private fun searchPreventsRecording(): Boolean {
+        if (Scanner.searching) showSnackbar(SnackbarEvent(message = "Ferma prima la ricerca"))
+        return Scanner.searching
+    }
+
     fun startScan(band: ScanBand) {
         if (appStateRepository.anyRecordingRunning.value) {
             showSnackbar(SnackbarEvent(message = "Ferma prima la registrazione"))
@@ -1188,7 +1194,7 @@ class MainViewModel @Inject constructor(
     val sourceTabActions = SourceTabActions(
         onStartStopClicked = ::onStartStopClicked,
         // the type's range and sample rates follow in AppStateRepository (for every way the type changes)
-        onSourceTypeChanged = { newSourceType -> appStateRepository.sourceType.set(newSourceType) },
+        onSourceTypeChanged = { newSourceType -> Scanner.stop(); appStateRepository.sourceType.set(newSourceType) },
         onFrequencyChanged = { newFrequency ->
             if (newFrequency >= 0) {
                 val updateFrequency: () -> Unit = {
@@ -1522,6 +1528,7 @@ class MainViewModel @Inject constructor(
             if(appStateRepository.recordingRunning.value) {
                 sendActionToUi(UiAction.OnStopRecordingClicked)
             } else {
+                if (searchPreventsRecording()) return@RecordingTabActions
                 if(!appStateRepository.isLicensed.value && !BuildConfig.IS_FOSS) {
                     if (appStateRepository.isAppUsageTimeUsedUp.value) {
                         showUsageTimeUsedUpDialog()
@@ -1536,6 +1543,7 @@ class MainViewModel @Inject constructor(
             if(appStateRepository.basebandRecordingRunning.value) {
                 sendActionToUi(UiAction.OnStopBasebandRecordingClicked)
             } else {
+                if (searchPreventsRecording()) return@RecordingTabActions
                 if(!appStateRepository.isLicensed.value && !BuildConfig.IS_FOSS) {
                     if (appStateRepository.isAppUsageTimeUsedUp.value) {
                         showUsageTimeUsedUpDialog()
@@ -1661,6 +1669,7 @@ class MainViewModel @Inject constructor(
             // function which loads the recording and starts the analyzer:
             fun playRecording() {
                 if(!appStateRepository.analyzerRunning.value) {
+                    Scanner.stop()
                     appStateRepository.sourceType.set(SourceType.FILESOURCE)
                     appStateRepository.filesourceUri.set(recording.filePath)
                     appStateRepository.filesourceFilename.set(File(recording.filePath).name)
@@ -2088,6 +2097,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun setFilesourceUri(uri: String, filename: String?) {
+        Scanner.stop()
         var fileFormat = appStateRepository.filesourceFileFormat.value
         var frequency  = appStateRepository.sourceFrequency.value
         var sampleRate = appStateRepository.sourceSampleRate.value

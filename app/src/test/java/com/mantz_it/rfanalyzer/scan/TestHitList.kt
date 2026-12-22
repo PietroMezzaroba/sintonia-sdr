@@ -55,8 +55,16 @@ class TestHitList {
     @Test fun positionsCoverTheBands() {
         for (b in ScanBand.entries) {
             val p = Scanner.positions(b)
-            for ((center, range) in p) assertTrue("$b $center $range", range.first >= center - 1_006_000 && range.last <= center + 1_006_000)
-            assertEquals(b.ranges.sumOf { Math.round((it.endInclusive - it.start) * 1e6) }, p.sumOf { it.second.last - it.second.first })
+            // 1.02 MHz: what SignalFinder looks at
+            for ((center, range) in p) assertTrue("$b $center $range", range.first >= center - 1_020_000 && range.last <= center + 1_020_000)
+            // the whole band and nothing outside; neighbours overlap, for the channels on the border
+            for (r in b.ranges) {
+                val from = Math.round(r.start * 1e6); val to = Math.round(r.endInclusive * 1e6)
+                val own = p.map { it.second }.filter { it.first >= from && it.last <= to }
+                assertEquals(from, own.first().first); assertEquals(to, own.last().last)
+                own.zipWithNext { x, y -> assertEquals("$b", 24_000L, x.last - y.first) }
+            }
+            assertEquals(p.size, b.ranges.sumOf { r -> p.count { it.second.first >= Math.round(r.start * 1e6) && it.second.last <= Math.round(r.endInclusive * 1e6) } })
         }
         val (center, range) = Scanner.positions(ScanBand.PMR).single()
         assertTrue("$center", center !in range)

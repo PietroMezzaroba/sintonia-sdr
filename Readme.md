@@ -18,6 +18,9 @@ RDS · sensori 433/868 MHz. Un decoder per volta, insieme all'audio. Gli aerei A
   `engine.rs`, `present.rs`, `rds.rs`, `jni_api.rs` scritti qui.
 - `app/.../decoders/`: elenco dei modi con le frequenze (`DecoderMode.kt`) e decoder in corso (`Decoders.kt`).
 - `app/.../ui/tabs/DecoderTab.kt`: la schermata.
+- `app/.../ui/RFAnalyzerTheme.kt`: l'aspetto. Fondo nero e grigi; i colori sono solo la forza del segnale (`strengthColor`: viola
+  debole, arancio forte), gli stessi in frequenza, spettro, cascata ed elenchi. Il rosso è solo per gli errori e la registrazione.
+- `app/.../ui/composable/`: `SignalHeader.kt` (frequenza grande), `TabBar.kt` (barra delle schede), `SignalRow.kt` (righe a pillola).
 - `Scheduler.kt` e `AnalyzerService.kt`: consegnano ai decoder e alla ricerca i campioni grezzi.
 - `app/.../scan/`: la ricerca. `BandPlan.kt` (bande e canali italiani), `SignalFinder.kt` (trova i segnali in 55 ms di campioni),
   `Scanner.kt` (gira, regola il guadagno passo per passo, misura il ritardo dopo un salto); schermata in `ui/tabs/ScanTab.kt`.
@@ -48,3 +51,5 @@ sorgente RTL-SDR con server esterno 127.0.0.1:12346. I test della ricerca leggon
 ## Licenza
 GPL versione 3 (`GPL-3.0.txt`): RF Analyzer è GPL 2 o successiva, no-sdr GPL 3 o successiva. Chi distribuisce l'app
 deve dare anche questo codice.
+
+Il carattere è Google Sans Flex, ridotto ai segni che servono, con licenza OFL (`LICENSES/GoogleSansFlex-OFL.txt`).

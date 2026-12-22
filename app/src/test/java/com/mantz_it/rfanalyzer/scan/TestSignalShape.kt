@@ -73,15 +73,31 @@ class TestSignalShape {
         var acc = 0.0; val ph = DoubleArray(n) { acc += 2 * PI * voice[it] / rate; acc }
         assertEquals(Shape.UNKNOWN, shape(iq(3, 100_000.0, 30.0) { k -> ph[k] to 1.0 }, 100_000, 8_000))
         assertEquals(Shape.UNKNOWN, shape(iq(4, 100_000.0, 0.0) { 0.0 to 0.0 }, 100_000, 8_000))
+        // speech-like audio: many tones from 300 to 3000 Hz, ±2.5 kHz deviation, with a frequency offset
+        for (seed in 1L..6L) {
+            val rr = Random(seed); val f = DoubleArray(40) { 300.0 + rr.nextDouble() * 2_700 }; val p0 = DoubleArray(40) { rr.nextDouble() * 2 * PI }; val a = DoubleArray(40) { 1 / (1 + f[it] / 800) }
+            val norm = a.sum() / 2_500.0
+            var ac = 0.0
+            val speech = DoubleArray(n) { k -> var v = 0.0; for (j in 0 until 40) v += a[j] * sin(2 * PI * f[j] * k / rate + p0[j]); ac += 2 * PI * (v / norm / 2 + 400) / rate; ac }
+            assertEquals("speech $seed", Shape.UNKNOWN, shape(iq(seed, 100_000.0, 30.0) { k -> speech[k] to 1.0 }, 100_000, 8_000))
+        }
     }
 
     /** The recording of 20/12/2026 (SINTONIA_SCAN=folder with round.cu8, round.json, looks.txt). */
     @Test fun realRecording() {
-        val dir = System.getenv("SINTONIA_SCAN")?.let(::File)
-        assumeTrue(dir != null && File(dir, "looks.txt").exists())
+        val base = System.getenv("SINTONIA_SCAN")?.let(::File)
+        assumeTrue(base != null && File(base, "looks.txt").exists())
+        val dirs = listOf(base!!) + (System.getenv("SINTONIA_SCAN_MORE")?.split(":")?.map(::File)?.filter { File(it, "looks.txt").exists() } ?: emptyList())
+        val votes = HashMap<Long, MutableList<Shape>>()
+        for (dir in dirs) readRecording(dir, votes)
+        votes.toSortedMap().forEach { (f, v) -> println("SHAPE ${f / 1e6} ${v.groupingBy { it }.eachCount()}") }
+        fun share(f: Long, s: Shape) = votes[f]!!.count { it == s }.toDouble() / votes[f]!!.size
+        check(::share)
+    }
+
+    private fun readRecording(dir: File, votes: HashMap<Long, MutableList<Shape>>) {
         val rows = Regex("""\[(\d+), (\d+), (\d+), ([\d.]+), ([\d.]+)]""").findAll(File(dir, "round.json").readText()).map { it.groupValues[2].toLong() to it.groupValues[3].toInt() }.toList()
         val looks = File(dir, "looks.txt").readText().trim().split(Regex("\n(?=\\d\\d:\\d\\d:\\d\\d)"))
-        val votes = HashMap<Long, MutableList<Shape>>()
         RandomAccessFile(File(dir, "round.cu8"), "r").use { file ->
             var at = 0L
             for ((i, row) in rows.withIndex()) {
@@ -94,12 +110,15 @@ class TestSignalShape {
                 at += size
             }
         }
-        votes.toSortedMap().forEach { (f, v) -> println("SHAPE ${f / 1e6} ${v.groupingBy { it }.eachCount()}") }
-        fun share(f: Long, s: Shape) = votes[f]!!.count { it == s }.toDouble() / votes[f]!!.size
+    }
+
+    private fun check(share: (Long, Shape) -> Double) {
         assertTrue(share(462_500_000, Shape.TETRA) >= 0.8)
         assertTrue(share(462_650_000, Shape.TETRA) >= 0.6)
         assertTrue(share(172_125_000, Shape.DIGITAL_4800) == 1.0)
         assertTrue(share(460_125_000, Shape.DIGITAL_4800) >= 0.5)
+        assertTrue(share(420_450_000, Shape.DIGITAL_4800) >= 0.8)
+        assertEquals(0.0, share(160_700_000, Shape.DIGITAL_4800), 0.0)
         for (analog in listOf(455_950_000L, 145_700_000L, 465_950_000L)) assertEquals(analog.toString(), 0.0, share(analog, Shape.DIGITAL_4800), 0.0)
     }
 }

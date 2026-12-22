@@ -10,7 +10,7 @@ import kotlin.math.sin
 /**
  * What kind of transmission a signal is, from its samples: digital voice and TETRA are recognised by
  * their symbol rate, so the list can say that FM won't make them speak. Rules and thresholds come
- * from real recordings (20/12/2026, 480 looks: TETRA at 462 MHz, 4FSK repeaters at 172, 420, 460 MHz,
+ * from real recordings (20/12/2026, 480 + 1711 looks: TETRA at 462 MHz, 4FSK repeaters at 172, 420, 460 MHz,
  * analog FM with and without tones).
  *
  * Copyright (C) 2026 the authors of this modified version of RF Analyzer
@@ -29,7 +29,9 @@ object SignalShape {
     private const val OUT_RATE = 48_000
     private const val MIN_SNR = 15f
     private const val TETRA_LINE = 0.12
-    private const val FSK_LINE = 0.10
+    private const val FSK_LINE = 0.07
+    /** How well the symbols stand apart when looked at 4800 times a second at the best moment. */
+    private const val EYE = 1.6
     /** An analog transmission with a steady tone also gives a line at 4800 Hz, but one sharp peak in its audio. */
     private const val TONE_PEAK = 40.0
 
@@ -55,8 +57,13 @@ object SignalShape {
             val a = keep[k]; val b = keep[k + 1]
             atan2(fq[b] * fi[a] - fi[b] * fq[a], fi[b] * fi[a] + fq[b] * fq[a]) * OUT_RATE / (2 * PI)
         }
+        // second look at the recordings of 20/12 (1711 looks): with the audio smoothed to 3 kHz the
+        // symbol rate shows also on weaker repeaters, and the eye keeps analog voice out
         val change = DoubleArray(d.size - 1) { val x = d[it + 1] - d[it]; x * x }
-        if (line(change, 4_800.0) <= FSK_LINE) return Shape.UNKNOWN
+        val smooth = lowpass(d, 3_000.0)
+        val smoothChange = DoubleArray(smooth.size - 1) { val x = smooth[it + 1] - smooth[it]; x * x }
+        if (maxOf(line(change, 4_800.0), line(smoothChange, 4_800.0)) <= FSK_LINE) return Shape.UNKNOWN
+        if (eye(smooth) <= EYE) return Shape.UNKNOWN
         return if (tonePeak(d) < TONE_PEAK) Shape.DIGITAL_4800 else Shape.UNKNOWN
     }
 
@@ -89,7 +96,33 @@ object SignalShape {
         return comb(i3) to comb(q3)
     }
 
-    private fun lowpass(i: DoubleArray, q: DoubleArray, cut: Double): Pair<DoubleArray, DoubleArray> {
+    private fun lowpass(i: DoubleArray, q: DoubleArray, cut: Double): Pair<DoubleArray, DoubleArray> = lowpass(i, cut) to lowpass(q, cut)
+
+    /** 48 kS/s at 4800 symbols/s: every 10th sample is a symbol; the best of the 10 moments, as the
+     *  mean of the magnitudes over their spread (high when the levels stand apart). */
+    private fun eye(signal: DoubleArray): Double {
+        // without the slow part (a frequency offset, an FM that drifts): only the symbols' own swing
+        val x = withoutDrift(signal, 480)
+        var best = 0.0
+        for (k in 0 until OUT_RATE / 4_800) {
+            val v = (k until x.size step OUT_RATE / 4_800).map { abs(x[it]) }
+            if (v.size < 50) continue
+            val mean = v.average(); val spread = kotlin.math.sqrt(v.sumOf { (it - mean) * (it - mean) } / v.size)
+            if (spread > 0) best = maxOf(best, mean / spread)
+        }
+        return best
+    }
+
+    private fun withoutDrift(x: DoubleArray, window: Int): DoubleArray {
+        if (x.size < window) { val m = x.average(); return DoubleArray(x.size) { x[it] - m } }
+        val prefix = DoubleArray(x.size + 1); for (i in x.indices) prefix[i + 1] = prefix[i] + x[i]
+        return DoubleArray(x.size) { i ->
+            val a = (i - window / 2).coerceIn(0, x.size - window)
+            x[i] - (prefix[a + window] - prefix[a]) / window
+        }
+    }
+
+    private fun lowpass(x: DoubleArray, cut: Double): DoubleArray {
         val taps = 63
         val h = DoubleArray(taps) { k ->
             val t = k - (taps - 1) / 2.0
@@ -97,12 +130,11 @@ object SignalShape {
             sinc * (0.54 - 0.46 * cos(2 * PI * k / (taps - 1)))
         }
         val sum = h.sum(); for (k in h.indices) h[k] /= sum
-        fun run(x: DoubleArray) = DoubleArray(x.size) { n ->
+        return DoubleArray(x.size) { n ->
             var a = 0.0
             for (k in 0 until taps) { val m = n + k - (taps - 1) / 2; if (m in x.indices) a += h[k] * x[m] }
             a
         }
-        return run(i) to run(q)
     }
 
     /** How strongly [x] repeats at [hz]: 0 not at all, towards 1 only that. */

@@ -17,10 +17,25 @@ import com.mantz_it.rfanalyzer.ui.tabs.FftColorMap
 
 fun createColorMap(colorMap: FftColorMap): IntArray {
     return when (colorMap) {
+        FftColorMap.SINTONIA -> createStrengthMap()
         FftColorMap.GQRX -> createGqrxMap()
         FftColorMap.JET -> createJetColorMap()
         FftColorMap.TURBO-> createTurboMap()
     }
+}
+
+/** What the ends of [createStrengthMap] stand for, in dB above the noise. */
+const val STRENGTH_MAP_DB = 32f
+
+/**
+ * Black for the noise, then the colours the app gives a signal's strength everywhere ([strengthColor]).
+ * Unlike the others it doesn't span the plot's dB scale but the [STRENGTH_MAP_DB] dB above the noise.
+ */
+fun createStrengthMap(): IntArray = IntArray(256) { i ->
+    val snr = i * STRENGTH_MAP_DB / 255
+    val light = ((snr - 4f) / 7f).coerceIn(0f, 1f)
+    val c = strengthColor(snr)
+    Color.rgb(c.red * light, c.green * light, c.blue * light)
 }
 
 /**

@@ -26,6 +26,7 @@ import com.mantz_it.rfanalyzer.source.IQSourceInterface
 import com.mantz_it.rfanalyzer.R
 import com.mantz_it.rfanalyzer.source.RtlsdrSource
 import com.mantz_it.rfanalyzer.decoders.Decoders
+import com.mantz_it.rfanalyzer.scan.ScanStatus
 import com.mantz_it.rfanalyzer.scan.Scanner
 import com.mantz_it.rfanalyzer.source.RtltcpSource
 import com.mantz_it.rfanalyzer.source.UsbSdrSource
@@ -410,6 +411,7 @@ class AnalyzerService : Service() {
                 val reason = intent.getStringExtra(EXTRA_STOP_REASON) ?: "Stop in the notification"
                 Log.d(TAG, "onStartCommand: Stop action received ($reason). Stopping service.")
                 endUsbDropoutWait()
+                Scanner.stop()
                 stopAnalyzer(reason)
                 if(!isBound)
                     stopSelf() // Stop the service if activity is not connected
@@ -527,7 +529,7 @@ class AnalyzerService : Service() {
         val notice = digitalExtensionStatus.status.value.notice()?.takeIf {
             DigitalFeatures.shown && usesDigitalExtension(appStateRepository.demodulationMode.value, appStateRepository.demodulationWfmStereoAndRdsEnabled.value)
         }
-        return if (notice != null) "${notice.title} - ${notice.text}" else "RF Analyzer is running..."
+        return if (notice != null) "${notice.title} - ${notice.text}" else "La radio è accesa"
     }
 
     private fun refreshNotification() {
@@ -541,7 +543,7 @@ class AnalyzerService : Service() {
         }
     }
 
-    private fun createNotification(text: String = "RF Analyzer is running..."): Notification {
+    private fun createNotification(text: String = notificationText()): Notification {
         shownNotificationText = text
         Log.d(TAG, "createNotification: Creating foreground notification.")
 
@@ -562,12 +564,12 @@ class AnalyzerService : Service() {
         )
 
         return NotificationCompat.Builder(this, "SERVICE_CHANNEL")
-            .setContentTitle("RF Analyzer")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setSmallIcon(R.drawable.signal_wave)
             .setContentIntent(activityPendingIntent)
-            .addAction(R.drawable.stop_circle, "Stop", pendingStopIntent)
+            .addAction(R.drawable.stop_circle, "Ferma", pendingStopIntent)
             .build()
     }
 
@@ -816,6 +818,7 @@ class AnalyzerService : Service() {
             squelchGate = squelchGate,
             onChannelLevelChanged = { level ->
                 appStateRepository.averageSignalStrength.set(level)
+                appStateRepository.channelSnr.set(level - squelchGate.floorDb)
                 showSquelchLine(force = false)
                 appStateRepository.squelchSatisfied.set(squelchGate.open)
             },
@@ -1164,7 +1167,9 @@ class AnalyzerService : Service() {
                         secondsSinceActivityStopped = 0
 
                     // Stop Analyzer after activity is absent for 5 seconds
-                    if (secondsSinceActivityStopped > 5 && !appStateRepository.recordingRunning.value && appStateRepository.demodulationMode.value == DemodulationMode.OFF) {
+                    if (secondsSinceActivityStopped > 5 && !appStateRepository.recordingRunning.value && appStateRepository.demodulationMode.value == DemodulationMode.OFF
+                        && Scanner.state.value.status != ScanStatus.RUNNING) { // a search goes on, like a recording
+                        Scanner.stop()
                         stopAnalyzer("app in the background for 5 s without demodulation or recording")
                     }
 

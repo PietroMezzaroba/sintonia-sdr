@@ -40,11 +40,12 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
-// librtlsdr's own DEFAULT_BUF_NUMBER / DEFAULT_BUF_LENGTH (16 * 32 * 512 = 262144 bytes).
-// Kept explicit (rather than passing 0/0 to let librtlsdr pick its own defaults) so the
-// Kotlin-side buffer pool size (RtlSdrDevice.BUFFER_SIZE) is guaranteed to match.
-#define RTLSDR_BUF_NUM 15
-#define RTLSDR_BUFFER_SIZE 262144
+// Smaller transfers than librtlsdr's default (15 of 262144 bytes): a transfer arrives only once it
+// is full, 55 ms at 2.4 MSps, and the search (Scanner.kt) had to wait one or two of them after
+// every retune. More of them, so that nearly as much (3.3 MB, 0.7 s) is still on its way while
+// the app is busy. RtlSdrDevice.BUFFER_SIZE must match.
+#define RTLSDR_BUF_NUM 100
+#define RTLSDR_BUFFER_SIZE 32768
 
 // ============================================================
 // Globals

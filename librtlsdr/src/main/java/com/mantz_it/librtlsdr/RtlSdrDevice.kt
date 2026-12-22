@@ -21,9 +21,10 @@ class RtlSdrDevice private constructor(private var nativeDevicePtr: Long) : Samp
     companion object {
         private const val TAG = "RtlSdrDevice"
 
-        // This matches librtlsdr's own DEFAULT_BUF_LENGTH (16 * 32 * 512 = 262144)
+        // This matches RTLSDR_BUFFER_SIZE in rtlsdr_device_native.cpp (7 ms at 2.4 MSps);
         // one RX transfer contains interleaved unsigned int8 I/Q samples (2 bytes per sample).
-        const val BUFFER_SIZE = 262144 // bytes
+        const val BUFFER_SIZE = 32768 // bytes
+        private const val POOL_SIZE = 280 // 1.9 s at 2.4 MSps, 9 MB
 
         @JvmStatic
         private external fun nativeOpenFd(fd: Int): Long
@@ -61,7 +62,7 @@ class RtlSdrDevice private constructor(private var nativeDevicePtr: Long) : Samp
     private external fun nativeStartRX(nativePtr: Long): Int
     private external fun nativeStopRX(nativePtr: Long): Int
 
-    override val sampleBuffers = SampleBufferPool(BUFFER_SIZE)
+    override val sampleBuffers = SampleBufferPool(BUFFER_SIZE, POOL_SIZE)
 
     // librtlsdr has no streaming state of its own: set by startRX(), cleared by stopRX()/close()
     // and when the RX thread reports a lost device (onStreamingError)

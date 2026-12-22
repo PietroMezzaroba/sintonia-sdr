@@ -99,7 +99,12 @@ object Decoders {
         _state.value = DecoderState()
     }
 
-    fun clear() = _state.update { it.copy(items = emptyList(), messages = emptyList(), text = "", pictures = emptyList(), received = 0) }
+    fun clear() {
+        // a picture still coming in returns with its next line
+        cleared = _state.value.pictures.firstOrNull { !it.complete } ?: cleared
+        _state.update { it.copy(items = emptyList(), messages = emptyList(), text = "", pictures = emptyList(), received = 0) }
+    }
+    @Volatile private var cleared: DecodedPicture? = null
 
     /** The user moved the channel: a decoder that listens to it moves too, once it stands still. */
     @Synchronized
@@ -239,7 +244,9 @@ object Decoders {
         val y = e.getInt("y")
         val gray = e.isNull("rgb")
         val data = Base64.decode(e.optString(if (gray) "gray" else "rgb"), Base64.DEFAULT)
-        val p = _state.value.pictures.firstOrNull { it.id == id } ?: return
+        val p = _state.value.pictures.firstOrNull { it.id == id }
+            ?: cleared?.takeIf { it.id == id }?.also { c -> cleared = null; _state.update { s -> s.copy(pictures = (listOf(c) + s.pictures).take(MAX_PICTURES)) } }
+            ?: return
         val w = minOf(p.bitmap.width, if (gray) data.size else data.size / 3)
         if (w == 0 || y !in 0 until 4_000) return
         var bitmap = p.bitmap

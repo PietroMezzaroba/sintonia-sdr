@@ -12,14 +12,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SettingsInputAntenna
-import androidx.compose.material.icons.filled.SsidChart
-import androidx.compose.material.icons.filled.Radar
-import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SettingsInputAntenna
+import androidx.compose.material.icons.rounded.SsidChart
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -51,16 +51,16 @@ import com.mantz_it.rfanalyzer.digiext.ui.DigitalTabComposable
 
 
 enum class AnalyzerTabs(val displayName: String, val icon: ImageVector) {
-    SOURCE("Source", Icons.Filled.SettingsInputAntenna),
-    SCAN("Cerca", Icons.Filled.Radar),
-    DEMODULATION("Demodulation", Icons.Filled.GraphicEq),
-    DECODER("Decoder", Icons.Filled.Translate),
+    SOURCE("Sorgente", Icons.Rounded.SettingsInputAntenna),
+    SCAN("Cerca", Icons.Rounded.Search),
+    DEMODULATION("Ascolto", Icons.Rounded.GraphicEq),
+    DECODER("Decoder", Icons.Rounded.Translate),
     // The Digital tab (with its Overview/Raw/Map subtabs, DigitalTab.kt's PacketsView)
-    PACKETS("Digital", IconBinaryRain),
-    RECORDING("Recording", Icons.Filled.FiberManualRecord),
-    DISPLAY("Display", Icons.Filled.SsidChart),
-    SETTINGS("Settings", Icons.Filled.Settings),
-    ABOUT("About", Icons.Filled.Info)
+    PACKETS("Digitale", IconBinaryRain),
+    RECORDING("Registra", Icons.Rounded.RadioButtonChecked),
+    DISPLAY("Schermo", Icons.Rounded.SsidChart),
+    SETTINGS("Impostazioni", Icons.Rounded.Settings),
+    ABOUT("Informazioni", Icons.Rounded.Info)
 }
 
 @Composable
@@ -239,7 +239,7 @@ fun AnalyzerTabsComposable(
     // as NavHost does per back-stack entry. Only the Digital tab uses it.
     val saveableStateHolder = rememberSaveableStateHolder()
 
-    Box(modifier = Modifier.padding(5.dp).fillMaxSize()) {
+    Box(modifier = Modifier.padding(horizontal = 12.dp).fillMaxSize()) {
         when (selectedTab) {
             AnalyzerTabs.SOURCE
                 -> SourceTabComposable(
@@ -396,7 +396,7 @@ fun AnalyzerTabsComposable(
                     }
                 }
             AnalyzerTabs.SCAN
-                -> ScanTabComposable(onStart = mainViewModel::startScan, onListen = mainViewModel::listenTo, onDecode = mainViewModel::decodeHit)
+                -> ScanTabComposable(tuned = channelFrequency.takeIf { analyzerRunning && demodulationEnabled }, onStart = mainViewModel::startScan, onListen = mainViewModel::listenTo, onDecode = mainViewModel::decodeHit)
             AnalyzerTabs.DECODER
                 -> DecoderTabComposable(onStart = mainViewModel::startDecoder)
             AnalyzerTabs.RECORDING

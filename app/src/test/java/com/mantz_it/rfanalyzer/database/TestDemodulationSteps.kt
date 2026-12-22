@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -36,6 +37,7 @@ class TestDemodulationSteps {
     @Test
     fun unsupportedValuesBecomeAuto() {
         val repository = AppStateRepository(PreferenceDataStoreFactory.create(scope = scope) { folder.newFile("settings.preferences_pb").also { it.delete() } })
+        runBlocking { repository.demodulationMode.awaitInitialized() } // or the loaded value replaces the one set here
         repository.demodulationMode.set(DemodulationMode.RTTY)
         repository.stationOverlay.set(StationOverlay(
             stationName = "Imported", frequencyHz = 10_100_800, toleranceHz = 500, mode = DemodulationMode.RTTY,

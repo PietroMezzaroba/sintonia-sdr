@@ -80,8 +80,8 @@ class SignalFinder(private val rate: Int) {
         hideDc(avg); hideDc(top)
 
         fun bin(f: Long) = (N / 2 + (f - center) / binHz).toInt()
-        val lo = bin(max(from, center - rate * 5L / 12)).coerceIn(0, N - 1)
-        val hi = bin(min(to, center + rate * 5L / 12)).coerceIn(0, N - 1)
+        val lo = bin(max(from, center - rate * 5L / 12 - 20_000)).coerceIn(0, N - 1)
+        val hi = bin(min(to, center + rate * 5L / 12 + 20_000)).coerceIn(0, N - 1)
         if (hi - lo < 8) return Look(emptyList(), rms, clipped)
         val found = if (fmStations) stations(avg, center, lo, hi) else signals(avg, top, center, lo, hi, mergeHz)
         return Look(found, rms, clipped)

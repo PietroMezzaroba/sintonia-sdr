@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+    <!-- Dark for the system, also with the app's light theme (RFAnalyzerTheme.kt): Android's forced dark mode
+         would turn the colours of an app with a light theme over once more. -->
+    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
     </style>
 </resources>

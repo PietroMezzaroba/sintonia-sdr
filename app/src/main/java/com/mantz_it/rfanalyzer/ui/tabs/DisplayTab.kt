@@ -57,6 +57,7 @@ enum class FftColorMap(val displayName: String) {
     GQRX("GQRX"),
     JET("JET"),
     TURBO("TURBO"),
+    SINTONIA("Sintonia"),
 }
 
 enum class FftDrawingType(val displayName: String) {

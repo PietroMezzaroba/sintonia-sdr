@@ -41,7 +41,8 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -56,11 +57,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -81,7 +80,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.mantz_it.rfanalyzer.ui.FigureStyle
 import com.mantz_it.rfanalyzer.ui.RFAnalyzerTheme
 import com.mantz_it.rfanalyzer.ui.tabs.DemodulationMode
 import com.mantz_it.rfanalyzer.ui.tabs.SourceType
@@ -180,7 +181,7 @@ fun FrequencyChooser(
     currentFrequency: Long,
     onFrequencyChanged: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    background: Color = MaterialTheme.colorScheme.surfaceVariant,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
     minFrequency: Long = 0,
     maxFrequency: Long = 999_999_999_999L,
     enabled: Boolean = true,
@@ -228,7 +229,7 @@ fun FrequencyChooser(
     LaunchedEffect(minFrequency, maxFrequency, currentFrequency) { checkValid() }
     OutlinedBox(
         label = if (isValid) label else "$label (range: ${frequencyRangeString(minFrequency, maxFrequency)})",
-        modifier = modifier.height(70.dp),
+        modifier = modifier.height(DEFAULT_MIN_BOX_HEIGHT),
         background = background,
         enabled = enabled,
         helpSubPath = helpSubPath
@@ -269,7 +270,7 @@ fun FrequencyChooser(
                 checkValid()
                 if(liveUpdate && isValid) onFrequencyChanged(displayedFrequency.text.toLong())
             },
-            textStyle = TextStyle(fontSize = 28.sp, letterSpacing = 2.sp, textAlign = TextAlign.End, color = textColor),
+            textStyle = FigureStyle.copy(fontSize = 34.sp, letterSpacing = 0.5.sp, textAlign = TextAlign.End, color = textColor),
             maxLines = 1,
             decorationBox = { innerTextField ->
                 Box(
@@ -313,7 +314,7 @@ fun FrequencyChooser(
             visible = buttonsVisible,
             enter = scaleIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-62).dp)
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-72).dp)
         ) {
             Row {
                 FloatingActionButton(
@@ -354,58 +355,49 @@ fun FrequencyChooser(
 fun OutlinedBox(
     label: String,
     modifier: Modifier = Modifier,
-    background: Color = MaterialTheme.colorScheme.surfaceVariant,
-    borderColor: Color = MaterialTheme.colorScheme.secondary,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
+    labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     enabled: Boolean = true,
     helpSubPath: String? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val showHelp = if (helpSubPath != null) LocalShowHelp.current else null
-    val actualBorderColor = borderColor.copy(alpha = if(enabled) 1f else 0.2f)
+    val shape = MaterialTheme.shapes.small
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = DEFAULT_MIN_BOX_HEIGHT)  // This is the minimum and default height of all components
-            .background(background)
+            .background(background, shape)
             .then(
-                // A single unified gesture handler spanning the whole box (background + label notch +
-                // content), so it can't race with the notch's own long-press-for-help detector below.
+                // A single unified gesture handler spanning the whole box (background + label +
+                // content), so it can't race with the label's own long-press-for-help detector below.
+                // (Clipped only here: FrequencyChooser's buttons float above their box.)
                 if (onClick != null)
-                    Modifier.combinedClickable(
+                    Modifier.clip(shape).combinedClickable(
                         enabled = enabled,
                         onClick = onClick,
                         onLongClick = if (helpSubPath != null && showHelp != null) { { showHelp(helpSubPath) } } else null
                     )
                 else Modifier
             )
-            .padding(start = 1.dp, end = 1.dp, top = 12.dp, bottom = 0.dp)
-            .drawBehind {
-                drawRoundRect(
-                    color = actualBorderColor,
-                    cornerRadius = CornerRadius(8f, 8f),
-                    size = size,
-                    style = Stroke(width = 2f)
-                )
-            }
-            .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp)
+            .padding(start = 8.dp, end = 8.dp, top = 28.dp, bottom = 4.dp)
     ) {
-        Box(modifier = Modifier.then(
-                if (onClick == null && helpSubPath != null && showHelp != null)
-                    Modifier.pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { showHelp(helpSubPath) } )  // Trigger help on long press on label-box
-                    }
-                else Modifier
-            )
-            .offset(x = 6.dp, y = (-14.5f).dp)
-            .background(background)) {
-            Text(label,
-                style = TextStyle(fontSize = 14.sp),
-                color = actualBorderColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-        }
+        Text(label,
+            style = MaterialTheme.typography.labelMedium,
+            color = labelColor.copy(alpha = if (enabled) 1f else 0.38f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .offset(x = 8.dp, y = (-19).dp)
+                .then(
+                    if (onClick == null && helpSubPath != null && showHelp != null)
+                        Modifier.pointerInput(Unit) {
+                            detectTapGestures(onLongPress = { showHelp(helpSubPath) } )  // Trigger help on long press on the label
+                        }
+                    else Modifier
+                )
+                .padding(end = 8.dp)
+        )
         content()
     }
 }
@@ -416,7 +408,7 @@ fun <T> OutlinedSteppedSlider(
     steps: List<T>,
     selectedStepIndex: Int,
     modifier: Modifier = Modifier,
-    background: Color = MaterialTheme.colorScheme.surfaceVariant,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
     unit: String? = null,
     unitInLabel: Boolean = true,
     formatValue: (T) -> String = { value -> value.toString() },
@@ -459,7 +451,7 @@ fun OutlinedSlider(
     maxValue: Float,
     value: Float,
     modifier: Modifier = Modifier,
-    background: Color = MaterialTheme.colorScheme.surfaceVariant,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
     showOutline: Boolean = true,
     decimalPlaces: Int = 1,
     unitInLabel: Boolean = true,
@@ -690,7 +682,7 @@ fun OutlinedSwitch(
     isChecked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    background: Color = MaterialTheme.colorScheme.surfaceVariant,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
     fontSize: TextUnit = 12.sp,
     enabled: Boolean = true,
     helpSubPath: String? = null,
@@ -702,7 +694,7 @@ fun OutlinedSwitch(
                 Text(
                     text = helpText,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.2f),
-                    style = TextStyle(fontSize = fontSize),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = fontSize, lineHeight = 1.3.em),
                     modifier = Modifier
                         .align(Alignment.CenterVertically)
                         .weight(1f)
@@ -731,7 +723,7 @@ fun <T: Enum<T>> OutlinedEnumDropDown(
     onSelectionChanged: (T) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    background: Color = MaterialTheme.colorScheme.surfaceVariant,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
     fontSize: TextUnit = 18.sp,
     enabled: Boolean= true,
     helpSubPath: String? = null,
@@ -753,7 +745,7 @@ fun <T: Enum<T>> OutlinedEnumDropDown(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled),
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
             background = background,
             enabled = enabled,
             helpSubPath = helpSubPath
@@ -800,7 +792,7 @@ fun <T> OutlinedListDropDown(
     onSelectionChanged: (T) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    background: Color = MaterialTheme.colorScheme.surfaceVariant,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
     fontSize: TextUnit = 18.sp,
     enabled: Boolean = true,
     helpSubPath: String? = null,
@@ -821,7 +813,7 @@ fun <T> OutlinedListDropDown(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled),
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
             background = background,
             enabled = enabled,
             helpSubPath = helpSubPath
@@ -868,7 +860,7 @@ fun OutlinedLongTextField(
     checkCondition: (Long) -> Pair<Boolean, String?> = { true to null },
     digits: Int? = null,
     enabled: Boolean = true,
-    background: Color = MaterialTheme.colorScheme.surfaceVariant,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
     modifier: Modifier = Modifier,
     helpSubPath: String? = null,
 ) {
@@ -982,7 +974,7 @@ fun OutlinedDoubleTextField(
     checkCondition: (Double) -> Pair<Boolean, String?> = { true to null },
     decimalPlaces: Int = 2,
     enabled: Boolean = true,
-    background: Color = MaterialTheme.colorScheme.surfaceVariant,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
     modifier: Modifier = Modifier,
     helpSubPath: String? = null,
 ) {
@@ -1084,7 +1076,7 @@ fun OutlinedConditionTextField(
     onValueChange: (String) -> Unit,
     checkCondition: (String) -> Pair<Boolean, String?> = { true to null },
     enabled: Boolean = true,
-    background: Color = MaterialTheme.colorScheme.surfaceVariant,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
     modifier: Modifier = Modifier,
     helpSubPath: String? = null,
 ) {

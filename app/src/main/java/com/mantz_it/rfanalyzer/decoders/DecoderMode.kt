@@ -11,11 +11,11 @@ import org.json.JSONObject
  * License: GPL version 3 or higher
  */
 enum class DecoderGroup(val title: String, val color: Color) {
-    AIRCRAFT("Aerei", Color(0xFF6CC3FF)),
-    SEA("Mare e meteo", Color(0xFF3FD9C0)),
-    HAM("Radioamatori", Color(0xFF9BE564)),
-    BROADCAST("Radio FM", Color(0xFFFFB44C)),
-    SENSORS("Sensori e telecomandi", Color(0xFFFF8A73)),
+    AIRCRAFT("Aerei", Color(0xFF54B2FF)),
+    SEA("Mare e meteo", Color(0xFF26DEB2)),
+    HAM("Radioamatori", Color(0xFFA8E234)),
+    BROADCAST("Radio FM", Color(0xFFFFC41C)),
+    SENSORS("Sensori e telecomandi", Color(0xFFFF703A)),
 }
 
 /** [frequency] is what the radio's channel is set to (0: stay); [listen] overrides the mode's; [settings] go to the decoder. */

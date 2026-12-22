@@ -51,6 +51,7 @@ class RFAnalyzerApplication : Application() {
         } catch (e: ErrnoException) {
             Log.w("RFAnalyzerApplication", "onCreate: LIBUSB_DEBUG not set: $e")
         }
+        appScope.launch { com.mantz_it.rfanalyzer.scan.Scanner.recover(appStateRepository) }
         // The log file follows the setting for the whole process - not the service, which Android
         // destroys whenever the app goes to the background with the analyzer stopped.
         appScope.launch {

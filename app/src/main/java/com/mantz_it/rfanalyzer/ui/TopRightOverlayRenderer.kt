@@ -23,8 +23,8 @@ import java.util.Locale
  * <h1>RF Analyzer - Top-Right Overlay Renderer</h1>
  *
  * Module:      TopRightOverlayRenderer.kt
- * Description: Renders the top-right overlay of [AnalyzerSurface]: source name, channel frequency
- *              and signal meter, recording indicator, FT8 timing, the digital demodulator's
+ * Description: Renders the top-right overlay of [AnalyzerSurface]: recording
+ *              indicator, FT8 timing, the digital demodulator's
  *              diagnostics and the debug information (FPS, loads, overload). Draws with the
  *              caller's text `Paint`s, styled in `AnalyzerSurface.DrawThread`.
  *
@@ -33,17 +33,11 @@ import java.util.Locale
  * License: http://www.gnu.org/licenses/gpl.html GPL version 2 or higher
  */
 class TopRightOverlayRenderer(
-    private val textPaint: Paint,
     private val textSmallPaint: Paint,
     private val defaultPaint: Paint,
-    private val squelchPaint: Paint,
-    private val sourceName: AppStateRepository.State<String>,
     private val analyzerRunning: AppStateRepository.State<Boolean>,
     private val demodulationEnabled: AppStateRepository.State<Boolean>,
     private val channelFrequency: AppStateRepository.State<Long>,
-    private val squelch: AppStateRepository.State<Float>,
-    private val viewportVerticalScaleMin: AppStateRepository.State<Float>,
-    private val viewportVerticalScaleMax: AppStateRepository.State<Float>,
     private val recordingRunning: AppStateRepository.State<Boolean>,
     private val squelchSatisfied: AppStateRepository.State<Boolean>,
     private val recordOnlyWhenSquelchIsSatisfied: AppStateRepository.State<Boolean>,
@@ -153,70 +147,15 @@ class TopRightOverlayRenderer(
     }
 
     fun draw(
-        c: Canvas, width: Int, height: Int, frameRate: Int, averageSignalStrength: Float,
+        c: Canvas, width: Int, height: Int, frameRate: Int,
         demodStatus: DemodStatus?, demodPacketCounts: Map<DigitalMode, Int>,
         extensionConnectionState: ExtensionConnectionState
     ) {
         var text: String
         var yPos = height * 0.01f
         val rightBorder = width * 0.99f
-        val minDB = viewportVerticalScaleMin.value
-        val maxDB = viewportVerticalScaleMax.value
-
-        // Name
-        text = sourceName.value
-        textSmallPaint.getTextBounds(text, 0, text.length, bounds)
-        c.drawText(text, rightBorder - bounds.width(), yPos + bounds.height(), textSmallPaint);
-        yPos += bounds.height() * 1.1f;
 
         if (demodulationEnabled.value) {
-            // Draw the channel frequency if demodulation is enabled:
-            text = String.format("demod at %4.6f MHz", channelFrequency.value / 1_000_000.0)
-            textSmallPaint.getTextBounds(text, 0, text.length, bounds)
-            c.drawText(text, rightBorder - bounds.width(), yPos + bounds.height(), textSmallPaint)
-
-            // increase yPos:
-            yPos += bounds.height() * 1.1f
-
-            // Draw the average signal strength indicator if demodulation is enabled
-            text = String.format("%2.1f dB", averageSignalStrength)
-            textSmallPaint.getTextBounds(text, 0, text.length, bounds)
-
-            val indicatorWidth = (width / 10).toFloat()
-            val indicatorPosX = rightBorder - indicatorWidth
-            val indicatorPosY = yPos + bounds.height()
-            val squelchTickPos = (squelch.value - minDB) / (maxDB - minDB) * indicatorWidth
-            var signalWidth = (averageSignalStrength - minDB) / (maxDB - minDB) * indicatorWidth
-            if (signalWidth < 0) signalWidth = 0f
-            if (signalWidth > indicatorWidth) signalWidth = indicatorWidth
-
-            // draw signal rectangle:
-            c.drawRect(
-                indicatorPosX,
-                yPos + bounds.height() * 0.1f,
-                indicatorPosX + signalWidth,
-                indicatorPosY,
-                squelchPaint
-            )
-
-            // draw left border, right border, bottom line and squelch tick:
-            c.drawLine(indicatorPosX, indicatorPosY, indicatorPosX, yPos, textPaint)
-            c.drawLine(rightBorder, indicatorPosY, rightBorder, yPos, textPaint)
-            c.drawLine(indicatorPosX, indicatorPosY, rightBorder, indicatorPosY, textPaint)
-            c.drawLine(
-                indicatorPosX + squelchTickPos,
-                indicatorPosY + 2,
-                indicatorPosX + squelchTickPos,
-                yPos + bounds.height() * 0.5f,
-                textPaint
-            )
-
-            // draw text:
-            c.drawText(text, indicatorPosX - bounds.width() * 1.1f, indicatorPosY, textSmallPaint)
-
-            // increase yPos:
-            yPos += bounds.height() * 1.1f
-
             // The extension connection's state while it isn't CONNECTED, for the modes that use
             // the extension. Debug information only (see drawDemodDiagnostics()).
             val usesDigitalExtension = demodulationMode.value.isDigitalExtension ||
