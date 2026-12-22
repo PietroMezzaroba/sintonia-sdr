@@ -1,5 +1,7 @@
 # Sintonia SDR
 
+<a href="https://pietromezzaroba.github.io/sintonia-sdr/"><img src="https://pietromezzaroba.github.io/sintonia-sdr/img/copertina.png" alt="Sintonia SDR: 144,800 MHz, un segnale APRS di prova forte e arancio" width="100%"></a>
+
 **[Pagina del progetto](https://pietromezzaroba.github.io/sintonia-sdr/)** · **[Scarica l'APK](https://github.com/PietroMezzaroba/sintonia-sdr/releases/latest)**
 
 App Android per ascoltare e decodificare segnali radio con una chiavetta RTL-SDR (anche Blog V4) sulla USB-C.
