@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sintonia SDR, ascoltare e decodificare la radio con una RTL-SDR</title>
+<meta name="description" content="App Android basata su RF Analyzer: spettro, cascata, 19 decoder e uno scanner VHF e UHF, con una chiavetta RTL-SDR sulla USB-C.">
+<meta property="og:title" content="Sintonia SDR">
+<meta property="og:description" content="App Android basata su RF Analyzer: spettro, cascata, 19 decoder e uno scanner VHF e UHF, con una chiavetta RTL-SDR sulla USB-C.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pietromezzaroba.github.io/sintonia-sdr/">
+<meta property="og:image" content="https://pietromezzaroba.github.io/sintonia-sdr/img/copertina.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icona.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0b0b0e">
+<link rel="preload" href="google-sans-flex.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="field" data-gauge="sintonia" style="--field:color-mix(in oklab, var(--scale-2) 10%, var(--scale-1))">
+<header class="nav"><div class="container"><a class="wordmark" href="#top" aria-label="Sintonia SDR, inizio pagina">Sintonia SDR</a><nav aria-label="Sezioni"><ul>
+<li><a href="#schermate">Schermate</a></li><li><a href="#scheda">Scheda</a></li><li><a href="#come">Come funziona</a></li><li><a href="https://github.com/PietroMezzaroba/sintonia-sdr">GitHub</a></li></ul></nav></div></header>
+<main id="top">
+<section class="hero"><div class="container"><div class="hero__text">
+<h1>Ascolta e decodifica la radio</h1><p class="lead">Spettro, cascata e 19 decoder, con una chiavetta RTL-SDR sulla USB-C.</p>
+<div class="actions"><a class="btn btn--primary" href="https://github.com/PietroMezzaroba/sintonia-sdr/releases/latest">Scarica l’APK</a><a class="btn" href="https://github.com/PietroMezzaroba/sintonia-sdr">Guarda il codice</a></div></div>
+<p class="datum"><span class="datum__value datum__value--sintonia" data-value>144,800</span><span class="datum__line"><span data-first>MHz, APRS</span><span data-second>posizioni dei radioamatori</span></span></p>
+<figure class="instrument"><div class="instrument__panel gauge"><canvas aria-hidden="true"></canvas><label for="track">Gira la sintonia</label><input class="track" id="track" type="range" min="0" max="900" step="1" value="300"></div><figcaption>Dieci segnali da trovare. Nomi dell’app, forza inventata.</figcaption></figure>
+</div></section>
+</main>
+</div>
+<section class="section" id="schermate"><div class="container"><div class="head"><h2>Il colore è la forza del segnale</h2><p>Decoder e Cerca sono nuove. Spettro, cascata, audio e registrazione vengono da RF Analyzer.</p></div>
+<ul class="scale" aria-hidden="true">
+<li style="--a:var(--scale-4);--b:var(--scale-5);--m:100;--h:12"></li>
+<li style="--a:var(--scale-4);--b:var(--scale-5);--m:87;--h:14"></li>
+<li style="--a:var(--scale-4);--b:var(--scale-5);--m:74;--h:17"></li>
+<li style="--a:var(--scale-4);--b:var(--scale-5);--m:62;--h:19"></li>
+<li style="--a:var(--scale-4);--b:var(--scale-5);--m:49;--h:21"></li>
+<li style="--a:var(--scale-4);--b:var(--scale-5);--m:36;--h:23"></li>
+<li style="--a:var(--scale-4);--b:var(--scale-5);--m:23;--h:26"></li>
+<li style="--a:var(--scale-4);--b:var(--scale-5);--m:10;--h:28"></li>
+<li style="--a:var(--scale-3);--b:var(--scale-4);--m:97;--h:30"></li>
+<li style="--a:var(--scale-3);--b:var(--scale-4);--m:85;--h:32"></li>
+<li style="--a:var(--scale-3);--b:var(--scale-4);--m:72;--h:35"></li>
+<li style="--a:var(--scale-3);--b:var(--scale-4);--m:59;--h:37"></li>
+<li style="--a:var(--scale-3);--b:var(--scale-4);--m:46;--h:39"></li>
+<li style="--a:var(--scale-3);--b:var(--scale-4);--m:33;--h:41"></li>
+<li style="--a:var(--scale-3);--b:var(--scale-4);--m:21;--h:44"></li>
+<li style="--a:var(--scale-3);--b:var(--scale-4);--m:8;--h:46"></li>
+<li style="--a:var(--scale-2);--b:var(--scale-3);--m:95;--h:48"></li>
+<li style="--a:var(--scale-2);--b:var(--scale-3);--m:82;--h:50"></li>
+<li style="--a:var(--scale-2);--b:var(--scale-3);--m:69;--h:53"></li>
+<li style="--a:var(--scale-2);--b:var(--scale-3);--m:56;--h:55"></li>
+<li style="--a:var(--scale-2);--b:var(--scale-3);--m:44;--h:57"></li>
+<li style="--a:var(--scale-2);--b:var(--scale-3);--m:31;--h:59"></li>
+<li style="--a:var(--scale-2);--b:var(--scale-3);--m:18;--h:62"></li>
+<li style="--a:var(--scale-2);--b:var(--scale-3);--m:5;--h:64"></li>
+<li style="--a:var(--scale-1);--b:var(--scale-2);--m:92;--h:66"></li>
+<li style="--a:var(--scale-1);--b:var(--scale-2);--m:79;--h:68"></li>
+<li style="--a:var(--scale-1);--b:var(--scale-2);--m:67;--h:71"></li>
+<li style="--a:var(--scale-1);--b:var(--scale-2);--m:54;--h:73"></li>
+<li style="--a:var(--scale-1);--b:var(--scale-2);--m:41;--h:75"></li>
+<li style="--a:var(--scale-1);--b:var(--scale-2);--m:28;--h:77"></li>
+<li style="--a:var(--scale-1);--b:var(--scale-2);--m:15;--h:80"></li>
+<li style="--a:var(--scale-1);--b:var(--scale-2);--m:3;--h:82"></li>
+<li style="--a:var(--scale-0);--b:var(--scale-1);--m:90;--h:84"></li>
+<li style="--a:var(--scale-0);--b:var(--scale-1);--m:77;--h:86"></li>
+<li style="--a:var(--scale-0);--b:var(--scale-1);--m:64;--h:89"></li>
+<li style="--a:var(--scale-0);--b:var(--scale-1);--m:51;--h:91"></li>
+<li style="--a:var(--scale-0);--b:var(--scale-1);--m:38;--h:93"></li>
+<li style="--a:var(--scale-0);--b:var(--scale-1);--m:26;--h:95"></li>
+<li style="--a:var(--scale-0);--b:var(--scale-1);--m:13;--h:98"></li>
+<li style="--a:var(--scale-0);--b:var(--scale-1);--m:0;--h:100"></li>
+</ul><div class="scale-ends"><span>debole</span><span>forte</span></div></div>
+<ul class="rail" tabindex="0" aria-label="Schermate dell’app">
+<li><figure class="shot"><img src="img/aprs.webp" width="720" height="1566" alt="Decoder APRS a 144,800 MHz: spettro, cascata e due pacchetti decodificati" loading="lazy" decoding="async"><figcaption>APRS, due pacchetti di un segnale di prova</figcaption></figure></li>
+<li><figure class="shot"><img src="img/cerca.webp" width="720" height="1566" alt="Scheda Cerca: i segnali trovati, ciascuno con forza, nome della banda e frequenza" loading="lazy" decoding="async"><figcaption>Cerca, dodici segnali di prova con il loro nome</figcaption></figure></li>
+<li><figure class="shot"><img src="img/ais.webp" width="720" height="1566" alt="Decoder AIS con una nave ricevuta: nome, MMSI, velocità e rotta" loading="lazy" decoding="async"><figcaption>AIS, la nave di un segnale di prova</figcaption></figure></li>
+<li><figure class="shot"><img src="img/decoder.webp" width="720" height="1566" alt="Elenco dei decoder divisi per gruppo: aerei, mare e meteo" loading="lazy" decoding="async"><figcaption>I decoder, divisi per gruppo</figcaption></figure></li>
+</ul></section>
+<section class="section" id="scheda"><div class="container"><div class="head"><h2>Cosa c’è dentro</h2><p>Versione 0.3, Android 9 o successivo, telefoni a 64 bit, APK da 47 MB.</p></div><dl class="sheet">
+<div><dt>Aerei</dt><dd>ACARS, VDL2, HFDL</dd></div>
+<div><dt>Mare e meteo</dt><dd>AIS, NAVTEX, meteofax, RTTY meteo</dd></div>
+<div><dt>Radioamatori</dt><dd>FT8, FT4, WSPR, JS8, APRS, packet, Morse, PSK31, RTTY, SSTV</dd></div>
+<div><dt>Radio e sensori</dt><dd>RDS in FM, sensori a 433 e 868 MHz</dd></div>
+<div><dt>Cerca</dt><dd>Da 118 a 174, da 400 a 470 e da 863 a 870 MHz, con bande e canali italiani</dd></div>
+<div><dt>Licenza</dt><dd>GPL 3, <a href="https://github.com/PietroMezzaroba/sintonia-sdr">codice su GitHub</a></dd></div>
+</dl></div></section>
+<section class="section" id="come"><div class="container"><div class="head"><h2>Dalla chiavetta allo schermo</h2><p>Si installa a mano, scaricando l’APK dalle release.</p></div><ol class="steps">
+<li><h3>Attacca</h3><p>Una RTL-SDR nella USB-C, o un server rtl_tcp.</p></li>
+<li><h3>Cerca</h3><p>Lo scanner gira le bande e dice chi trasmette.</p></li>
+<li><h3>Tocca</h3><p>Un segnale e lo ascolti.</p></li>
+<li><h3>Decodifica</h3><p>Un decoder per volta, insieme all’audio.</p></li>
+</ol></div></section>
+<section aria-labelledby="serie"><h2 class="visually-hidden" id="serie">Le altre due app</h2><ul class="series">
+<li><a class="field" style="--field:color-mix(in oklab, var(--scale-4) 0%, var(--scale-3))" href="https://pietromezzaroba.github.io/aerei-radar/"><span><span class="title">Aerei Radar</span><span class="what">Gli aerei ADS-B con una RTL-SDR</span></span><img src="img/altra-aerei.webp" width="480" height="800" alt="" loading="lazy" decoding="async"></a></li>
+<li><a class="field" style="--field:color-mix(in oklab, var(--scale-5) 60%, var(--scale-4))" href="https://pietromezzaroba.github.io/volo-cockpit/"><span><span class="title">Volo Cockpit</span><span class="what">Il volo dal finestrino, coi sensori del telefono</span></span><img src="img/altra-volo.webp" width="480" height="800" alt="" loading="lazy" decoding="async"></a></li>
+</ul></section>
+<footer class="foot"><div class="container"><p class="wordmark">Sintonia SDR</p><div class="credits">
+<p>Basata su <a href="https://github.com/demantz/RFAnalyzer">RF Analyzer 2.3.1</a> di Dennis Mantz (GPL 2 o successiva). Decoder da <a href="https://github.com/gbozo/no-sdr">no-sdr</a> 2.45 (GPL 3), riscritti come libreria Rust.</p>
+<p>Progetto non ufficiale, non affiliato con gli autori originali. Gli aerei ADS-B li mostra Aerei Radar.</p>
+<p>Fatta da <a href="https://github.com/PietroMezzaroba">Pietro Mezzaroba</a>. L’APK è firmato con una chiave di sviluppo: Android chiederà di permettere l’installazione da questa fonte.</p>
+<p><a href="privacy.html">Informativa sulla privacy</a></p>
+</div></div></footer>
+<script src="strumento.js"></script>
+</body>
+</html>
